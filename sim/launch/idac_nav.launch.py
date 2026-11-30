@@ -1,12 +1,9 @@
 """navbim + Nav2 controller for the A300 in the IDAC Gazebo world (step 4).
 
-Start the simulation first (sim/launch/idac_sim.launch.py), then this. In every
-terminal (reasons in navbim_setup_log.md F, "Gazebo + navbim: how to start"):
-  source /opt/ros/jazzy/setup.bash
-  source ~/Junaidali/navbim_ws/install/local_setup.bash     # local_setup, not setup
-  export ROS_DOMAIN_ID=42 ROS_AUTOMATIC_DISCOVERY_RANGE=SUBNET \\
-         RMW_IMPLEMENTATION=rmw_cyclonedds_cpp \\
-         CYCLONEDDS_URI=file://$HOME/Junaidali/Master_thesis/sim/config/cyclonedds.xml
+Start the simulation first (sim/launch/idac_sim.launch.py), then this. Open
+every terminal with `bash sim/sim_shell.sh` (ROS Jazzy + navbim's
+local_setup, ROS_DOMAIN_ID 42, Cyclone DDS; reasons in navbim_setup_log.md F,
+"Gazebo + navbim: how to start").
 
 Starts:
   - sim/scripts/tf_relay.py: /a300_00000/tf(_static) -> /tf(_static), only for

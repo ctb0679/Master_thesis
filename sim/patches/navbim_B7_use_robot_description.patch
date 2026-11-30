@@ -1,0 +1,33 @@
+--- a/navbim_bringup/launch/bringup_launch.py
++++ b/navbim_bringup/launch/bringup_launch.py
+@@ -143,13 +143,22 @@
+         description='BIM alignment method: "static"',
+     )
+ 
++    declare_use_robot_description_cmd = DeclareLaunchArgument(
++        'use_robot_description',
++        default_value='True',
++        description='Start robot_state_publisher with navbim_description/urdf/<robot_name>.urdf.xacro',
++    )
++
+     bringup_cmd_group = GroupAction(
+         [
+             # Robot setup (robot_state_publisher with URDF)
++            # use_robot_description:=False when the robot publishes its own
++            # TF tree (e.g. the Clearpath A300 in Gazebo)
+             IncludeLaunchDescription(
+                 PythonLaunchDescriptionSource(
+                     os.path.join(launch_dir, 'robot_launch.py')
+                 ),
++                condition=IfCondition(LaunchConfiguration('use_robot_description')),
+                 launch_arguments={
+                     'namespace': namespace,
+                     'use_sim_time': use_sim_time,
+@@ -334,6 +343,7 @@
+     ld.add_action(declare_use_rviz_cmd)
+     ld.add_action(declare_rviz_config_file_cmd)
+     ld.add_action(declare_bim_alignment_cmd)
++    ld.add_action(declare_use_robot_description_cmd)
+ 
+     # Add the actions to launch all of the navigation nodes
+     # The dynamic_launch function handles both nav model generation (if needed) and bringup

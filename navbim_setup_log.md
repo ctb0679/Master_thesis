@@ -4,7 +4,54 @@ Log of every change made to get navbim (GPP-BIM) running for the thesis.
 Each entry says **what** was changed, **why**, and **how to undo it**.
 Newest entries at the bottom. Keep adding to it.
 
-Paths (on the Ubuntu PC):
+---
+
+## Current state and next steps (updated 2026-11-30, read this first)
+
+**What works.** The thesis HTN drives a simulated Clearpath A300 in the IDAC
+building in Gazebo and uses its camera:
+`interactive_search.py --cleaned_json data/cleaned_ifc/IDAC_Model_llm.json --miss_rate 0.2 --sim`
+(sections C8-C12, D). navbim plans the route, Nav2's controller follows it,
+localization is Gazebo ground truth, detection uses `qwen3.6:27b`
+(`--detector_model`; ranking stays on `qwen3.5:9b`). Verified: Corridor <-> Lobby,
+Lobby -> Meeting_room, Lobby -> Office_1, Meeting_room -> Corridor.
+
+**How to start** (details in F, "Gazebo + navbim: how to start"). Open every
+terminal with `bash sim/sim_shell.sh`, then:
+1. `ros2 launch sim/launch/idac_sim.launch.py headless:=true` (wait until the robot TF is up)
+2. `ros2 launch sim/launch/idac_nav.launch.py` (wait for "Managed nodes are active", twice)
+3. `cd scripts/vlm_reasoning && /usr/bin/python3 interactive_search.py ... --sim`
+
+Run Gazebo headless: with the GUI the simulation ran several times slower than
+real time and MPPI then drove into walls (D, 2026-11-30). Never run two
+simulations at once on one PC (`~/clearpath` is shared and regenerated at each launch).
+
+**Open problems / next steps** (E has the full list):
+1. Narrow doors (Lab, 0.9 m): navbim's path enters diagonally (it plans for a
+   0.3 m circle); the 0.995 x 0.665 m A300 cannot pass. Proposed: in
+   `sim/scripts/navbim_goto.py`, give the path a straight approach perpendicular
+   to the wall (~1 m each side) at narrow doors.
+2. Make Regulated Pure Pursuit (`FollowPathRPP`, already in
+   `sim/config/controller.yaml`, `navbim_goto.py --controller`) selectable and
+   the default for `--sim`; it passed the slow-simulation case where MPPI crashed.
+3. Watchdog on the true map pose: a wedged robot is never aborted, because
+   Nav2's progress checker uses wheel odometry, which keeps "moving".
+4. Gazebo step 6: put target objects into the rooms (the IFC rooms only have
+   untextured furniture, mostly chairs and desks).
+
+**Needed on another PC.** Ubuntu 24.04, ROS 2 Jazzy, Gazebo Harmonic,
+Clearpath simulator packages (`clearpath_gz`, `clearpath_nav2_demos`), Nav2
+(incl. MPPI and Regulated Pure Pursuit), navbim built in a workspace **with
+change B7** (navbim lives in its own repo; the change is saved as
+`sim/patches/navbim_B7_use_robot_description.patch`, see B7), Ollama with
+`qwen3.5:9b` and `qwen3.6:27b`, and IfcConvert only to regenerate the mesh (C8).
+`sim/sim_shell.sh` finds this repository itself and navbim at
+`<this repo>/../navbim_ws`; set `NAVBIM_WS` (and `ROS_SETUP`) if it is elsewhere.
+The paths below are those of the IDAC PC.
+
+---
+
+Paths (on the IDAC Ubuntu PC):
 - Workspace: `~/Junaidali/navbim_ws` (navbim repo cloned to `~/Junaidali/navbim_ws/src/navbim`)
 - Backup / thesis files: `~/Junaidali/thesis_models`
 
@@ -91,6 +138,7 @@ Run `cd ~/Junaidali/navbim_ws/src/navbim && git diff` to see all code changes at
 - **Why:** in Gazebo the Clearpath A300 publishes its own TF tree. IDOG's URDF also has `base_link → chassis_link`, `imu_link`, ... with other offsets, which would clash.
 - **Not changed:** `pose_to_tf_publisher` still starts, but it publishes nothing until a pose arrives on `/navbim/initialpose` (RViz BimPanel). **Do not set a start pose in the BimPanel during simulation**: it would publish a fixed odom → base_link next to the A300's odometry.
 - No rebuild needed (symlink-install). **Undo:** `cp bringup_launch.py.bak bringup_launch.py`
+- **On another PC:** the change is saved in this repository as `sim/patches/navbim_B7_use_robot_description.patch`; apply it in the navbim repo with `cd <navbim_ws>/src/navbim && patch -p1 < <thesis repo>/sim/patches/navbim_B7_use_robot_description.patch`, then rebuild `navbim_bringup` (not needed with `--symlink-install`).
 
 ---
 
@@ -194,7 +242,7 @@ Launch now: `ros2 launch navbim_bringup bringup_launch.py ifc:=IDAC_Model`
 - Works without errors: a terminal with only `source /opt/ros/jazzy/setup.bash` (+ `~/Junaidali/navbim_ws/install/setup.bash` when navbim is needed), no `geo_env`, no other workspaces. Tested with `env -i HOME=$HOME PATH=/usr/bin:/bin bash`. `~/.bashrc` was not changed.
 
 **Gazebo + navbim: how to start (2026-11-30)**
-- **Easiest: open every terminal with `bash ~/Junaidali/Master_thesis/sim/sim_shell.sh`** (C11). It starts a clean shell (no `~/.bashrc`) with exactly the settings below. Needed because a terminal that has already loaded `~/.bashrc` cannot be cleaned: it keeps `nupoor_ws` etc.
+- **Easiest: open every terminal with `bash sim/sim_shell.sh`** (C11; finds the repo itself, navbim at `../navbim_ws` or `$NAVBIM_WS`). It starts a clean shell (no `~/.bashrc`) with exactly the settings below. Needed because a terminal that has already loaded `~/.bashrc` cannot be cleaned: it keeps `nupoor_ws` etc.
 - Verified 2026-11-30 in that clean environment (headless, rviz off): robot TF had `odom` and `base_link`, navbim + controller active, `navbim_goto.py --room Lobby` from the Corridor start: REACHED, path 5.31 m, 13.5 s, 0.26 m from the goal. Launch args of idac_sim are lowercase (`headless:=true`), idac_nav takes `rviz:=False`.
 - **Seen 2026-11-30 (user's terminals, normal `~/.bashrc`):** `navbim_goto.py` failed with `"base_link" passed to lookupTransform ... does not exist`. Cause: the simulation ran with `nupoor_ws`'s Clearpath packages, the A300 was spawned **without its odometry TF publisher** (`gz topic -i -t /model/a300_00000/robot/tf`: no publishers), so there was no odom → base_link on `/a300_00000/tf` (only the 4 wheel joints) and therefore no map → odom either. In the same run `tf_relay.py` had relayed one message and then disappeared from the ROS graph (process still alive, cause unknown).
 - Since then the controller and `navbim_goto.py` read the robot's TF directly from `/a300_00000/tf(_static)` (controller: remap; navbim_goto: own subscription that fills a tf2 Buffer; the navbim path is relabelled from `ifc` to `map`, identity). `tf_relay.py` only feeds RViz and navbim's room tracker now.
