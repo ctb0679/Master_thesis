@@ -32,6 +32,9 @@ Pipeline (current):
   planning layer (scripts/vlm_reasoning/htn/, see 3.10, 8 and
   docs/htn_design.md): plan -> execute -> observe -> belief update -> replan.
   The old flow stays available with --no-htn as the baseline.
+  Since 2026-11-30 the HTN can also drive a simulated Clearpath A300 in the
+  IDAC building in Gazebo and take the images with its camera
+  (interactive_search.py --sim, see 3.11 and navbim_setup_log.md).
 
 
 -----------------------------------------------------------------------------
@@ -43,6 +46,13 @@ Pipeline (current):
   seed = 42
   model = qwen3.6:27b (text/ranking, via Ollama)
   vision model = qwen3-vl:30b-a3b-instruct (README example) [TODO confirm used]
+  [FACT, code defaults since 2026-11-30] --model qwen3.5:9b (interpretation +
+    ranking; the runs in section 6 used it), --detector_model qwen3.6:27b
+    (visual detection). Until 2026-11-30 detection used --model as well.
+    Both are recorded in each HTN run's summary.json.
+  Simulation (2026-11-30): ROS 2 Jazzy, Gazebo Harmonic, Clearpath A300
+    simulator, Nav2 (MPPI / Regulated Pure Pursuit), navbim; ground-truth
+    localization; Cyclone DDS, ROS_DOMAIN_ID 42 (sim/sim_shell.sh).
   IFC models used = synthetic_office (9 rooms, generated), IDAC_Model (real,
                     15 rooms), ... [TODO list the rest]
   Other fixed Ollama options: num_ctx 32768 (was 16384 until 2026-10-20),
@@ -311,6 +321,38 @@ WHY these settings
     instead of greedy BFS ordering; Dijkstra instead of BFS routes;
     replanning loop (the paper plans once); per-space granularity; no BT export.
 
+3.11 Gazebo simulation of the robot (2026-11-30)  [setup: navbim_setup_log.md C8-C12]
+  Chosen: the HTN's PrimitiveActions run on a simulated Clearpath A300 in the
+  IDAC building (htn/execution/ros_backends.py, --sim). navbim plans the path,
+  the Nav2 controller follows it, the camera image goes to the detector.
+  Decisions:
+  - World from the IFC with IfcConvert (existing converter) -> one static
+    mesh (sim/worlds/meshes/IDAC_Model.dae), IfcSpace / IfcOpeningElement /
+    IfcDoor excluded, so all doors are open. Rejected: a custom converter
+    script (more code to justify, no benefit).
+  - Localization = Gazebo ground truth (map -> odom). [RATIONALE] tests the
+    planning and execution, not localization; wheel odometry drifted 0.56 m in
+    10 s. AMCL on a make_grid.py map is the realistic alternative [TODO].
+  - Own client (navbim_goto.py: plan with navbim, then Nav2 FollowPath)
+    instead of Nav2's NavigateToPose: navbim's planner needs the start pose
+    in the goal (use_start=True) and navbim's behaviour tree does not fill it.
+    Consequence: no Nav2 recovery behaviours.
+  - RosNavigation defers the drive: 'navigate' only records the target room;
+    the robot drives once per plan step (navbim route to the room centre),
+    before capture_rgb / manipulate_door or at the end of the step
+    (NavigationBackend.finish(), a no-op for SimulatedNavigation). Rejected:
+    one drive per 'navigate', which stops at the centre of every room passed.
+  - Several camera views per searched room (--sim_views, default 4, turning
+    on the spot); a find in any view counts. [RATIONALE] one forward view
+    misses most of a room; the first view often faces a wall.
+  - Detector separated from the ranking model (--detector_model, default
+    qwen3.6:27b). [FACT] qwen3.5:9b reported a fire extinguisher that was not
+    in the image whenever the prompt said "Current location: Corridor" (see
+    6, 2026-11-30). Rejected: removing the room name from the prompt (hides
+    the bias, does not remove it).
+  - Planning room positions: navbim's room centres, matched to the HTN's
+    spaces by IFC GUID (all 15 IDAC rooms match).
+
 3.8 Local models via Ollama (not a cloud API)
     [TODO state your reason - e.g. privacy of building data, cost, offline
     robot deployment - then it can be cited in the report]
@@ -334,6 +376,25 @@ WHY these settings
 -----------------------------------------------------------------------------
 5. CHANGE LOG (newest first)
 -----------------------------------------------------------------------------
+2026-11-30  0d3d1ef, aa4618c, b050a05  Gazebo simulation; HTN drives the robot
+  What:
+    - sim/: IDAC world from the IFC (IfcConvert), A300 spawn, ground-truth
+      localization, navbim + Nav2 controller (MPPI, plus Regulated Pure
+      Pursuit as FollowPathRPP), navbim_goto.py, sim_shell.sh (clean
+      terminal), sim/patches/ (navbim change B7, navbim is its own repo).
+    - htn/execution/ros_backends.py: RosRobot, RosNavigation,
+      GazeboCameraBackend; NavigationBackend.finish() + one call in
+      PlanExecutor._execute; htn/cli.py --sim, --sim_views, --nav_model;
+      with --sim the start room is where the robot stands (re-synced before
+      every task).
+    - interactive_search.py --detector_model (DEFAULT_DETECTOR_MODEL =
+      qwen3.6:27b in rank_candidates.py); detector_model in summary.json.
+    - README section 7, navbim_setup_log.md "Current state and next steps".
+  Why: test the plan -> execute -> observe loop on a (simulated) robot with
+    real paths, real camera images and real failures, instead of
+    SimulatedNavigation and typed-in image paths.
+  Checked: 134 tests pass; without --sim nothing changes (ROS not imported).
+
 2026-11-17  --no-htn walking distances; BLR also for IFC-recorded rooms; cleanup
   What:
     - --distance now also works with --no-htn: euclidean (straight lines)
@@ -635,6 +696,50 @@ WHY these settings
 -----------------------------------------------------------------------------
 6. EXPERIMENTS AND INTERMEDIATE RESULTS (newest first)
 -----------------------------------------------------------------------------
+2026-11-30  Gazebo simulation: driving, detection, door failures
+  Setup: IDAC world, A300 spawned in the Corridor, ground truth, Cyclone DDS,
+  qwen3.5:9b ranking, miss_rate 0.2. Times are wall clock; the PC was
+  shared and partly heavily loaded.
+  Driving (navbim path + MPPI, real-time factor ~1):
+    - Corridor -> Lobby 5.3 m, 13-19 s, ends 0.24-0.25 m from the centre;
+      Lobby -> Corridor 5.3 m, 24 s; Lobby -> Meeting_room 13.2 m, 41-45 s;
+      Lobby -> Office_1 19.1 m, 57 s; Meeting_room -> Corridor 10.2 m, 25 s.
+      End poses agree with the Gazebo truth within 1 cm.
+  HTN with --sim (4 views per room):
+    - "go to the lobby", "go to the corridor": reached.
+    - "find a sofa in the meeting room": drove through the Corridor without
+      stopping, 4 views, all "not found" (VLM: "an office chair and desk, but
+      no sofa", correct) -> not_found.
+    - In one run all 4 views had no camera image (cause not found; 8 of 8
+      worked in two repeats, no gap > 0.1 s in the camera stream in 45 s).
+  Detector false positive (qwen3.5:9b):
+    - "find the fire extinguisher" stopped in the Corridor: FOUND, confidence
+      0.9, "on the left wall". Neither the image nor the IFC has one (the only
+      "fire" elements are fire doors). Same image, 3 runs each:
+        qwen3.5:9b, "Current location: 5 (Corridor)"  found 3/3 (0.9)
+        qwen3.5:9b, room name removed                 found 0/3
+        qwen3-vl:30b-a3b-instruct, both prompts       found 0/6
+        qwen3.6:27b, both prompts                     found 0/6 (~3.5 s/image)
+      => the 9b model answers from the room name, not the image. Relevant for
+      the detector evaluation: expected objects in expected rooms are where
+      false positives are likely. -> --detector_model qwen3.6:27b.
+  Door failures (two different causes):
+    - Corridor -> Lobby (1.69 m door) failed in the user's run with the
+      Gazebo GUI (simulation several times slower than real time).
+      Reproduced at real-time factor 0.25, twice: MPPI drove into the wall
+      beside the door and stayed wedged; the wheels kept spinning, wheel
+      odometry reported 0.3 m/s, so Nav2's progress checker (odom frame)
+      never aborted. controller_server: "missed its desired rate" throughout
+      (loop on wall time). At real-time factor 1 the same drive passes.
+      Regulated Pure Pursuit passed the slow case (77 s wall, 0.26 m).
+    - Lab door (0.9 m) fails with MPPI and with RPP ("collision ahead",
+      stops 0.7 m before the door). The door position is correct (lidar:
+      opening at x 22.94-24.51, navbim node 23.54). navbim's path enters the
+      door diagonally (135 deg, 117 deg), straight for only 0.5 m: fine for
+      navbim's 0.3 m circle, impossible for the 0.995 x 0.665 m A300.
+      Nav2 recoveries would not help (same path again).
+  Logs: results/htn_runs/20261130_*; navbim_setup_log.md D.
+
 2026-10-29  fantasy_office_building_1.ifc (German Revit 2025 export), no code changes
   Cleaning: clean_ifc.py --input data/raw_ifc/fantasy_office_building_1.ifc
   -> 14 s, 44 rooms, 96 equipment, 34 doors, 5 storeys (EG, OG1-OG4),
@@ -773,6 +878,13 @@ Suggested experiments for the report [ideas, not done]:
     with known swings before relying on opens_into_room.
   - generate_synthetic_office_ifc.py writes to hardcoded /home/claude path.
   - Decide how IFC-Bench is used (evaluation vs. citation).
+  - Simulation (navbim_setup_log.md "Current state and next steps"):
+    straight perpendicular door approach for narrow doors (Lab); RPP as the
+    --sim controller; watchdog on the true pose (a wedged robot is not
+    aborted); target objects in the rooms (Gazebo step 6); a failed drive
+    ends the task instead of replanning around it.
+  - Detector evaluation: false-positive rate per model, with and without the
+    room name in the prompt (see 6, 2026-11-30).
 
 
 -----------------------------------------------------------------------------
