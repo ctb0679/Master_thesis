@@ -67,7 +67,7 @@ from rank_candidates import (
     softmax_probabilities, select_candidates, strip_json_fences,
     get_centroid_lookup, optimal_visit_order, resolve_start_room,
     interpret_task, validate_interpretation, build_ollama_options,
-    add_ollama_args, DEFAULT_MODEL, DEFAULT_OLLAMA_HOST, DEFAULT_SOFTMAX_TEMP,
+    add_ollama_args, DEFAULT_MODEL, DEFAULT_DETECTOR_MODEL, DEFAULT_OLLAMA_HOST, DEFAULT_SOFTMAX_TEMP,
     DEFAULT_PROB_MASS, DEFAULT_MIN_PROB, REQUEST_TIMEOUT, LLMError,
 )
 from building_query import BuildingQueryEngine, find_full_json
@@ -154,7 +154,8 @@ class SearchSession:
     inject a real navigation/camera backend), not rebuild from scratch."""
 
     def __init__(self, cleaned_json_path, start_room, prob_mass, min_prob, softmax_temp, model, host,
-                 ollama_options=None, full_json_path=None, search_algorithm=DEFAULT_ALGORITHM):
+                 ollama_options=None, full_json_path=None, search_algorithm=DEFAULT_ALGORITHM,
+                 detector_model=None):
         self.building = load_building(cleaned_json_path)
         # Don't assume a room name like "Reception" exists — that's true only
         # for the synthetic office model. Fall back to the first room in this
@@ -177,7 +178,8 @@ class SearchSession:
         self.distance = None
         self.room_summaries = build_room_summaries(self.building)
         self.long_names = {s["name"]: s.get("long_name") or "" for s in self.building["spaces"]}
-        self.detector = VisualDetector(host, model, self.ollama_options)
+        # detection can use another model than interpretation/ranking (--detector_model)
+        self.detector = VisualDetector(host, detector_model or model, self.ollama_options)
         # building_query answers come from <name>_full.json when there is one
         # (plan -> exact computation -> answer, see building_query.py);
         # otherwise the interpreter's answer from the room summary is used.
@@ -426,7 +428,14 @@ def main():
         help=f"Softmax temperature applied to the model's 0-1 scores (default "
              f"{DEFAULT_SOFTMAX_TEMP}). Lower = sharper distribution.",
     )
-    parser.add_argument("--model", default=DEFAULT_MODEL)
+    parser.add_argument("--model", default=DEFAULT_MODEL,
+                        help=f"Model for interpreting tasks and ranking rooms (default {DEFAULT_MODEL}).")
+    parser.add_argument(
+        "--detector_model", default=DEFAULT_DETECTOR_MODEL,
+        help=f"Vision model for the detect step (default {DEFAULT_DETECTOR_MODEL}). qwen3.5:9b, given "
+             f"'Current location: Corridor', reported a fire extinguisher that was not in the image "
+             f"(3 of 3 runs); {DEFAULT_DETECTOR_MODEL} did not (6 of 6), see navbim_setup_log.md D.",
+    )
     parser.add_argument("--ollama_host", default=DEFAULT_OLLAMA_HOST)
     parser.add_argument(
         "--search_algorithm", choices=ALGORITHMS, default=DEFAULT_ALGORITHM,
@@ -444,7 +453,8 @@ def main():
     session = SearchSession(args.cleaned_json, args.start_room, args.prob_mass,
                             args.min_prob, args.softmax_temp, args.model, args.ollama_host,
                             build_ollama_options(args.llm_temperature, args.seed),
-                            full_json_path=args.full_json, search_algorithm=args.search_algorithm)
+                            full_json_path=args.full_json, search_algorithm=args.search_algorithm,
+                            detector_model=args.detector_model)
     if args.no_htn and args.search_algorithm == "blr":
         bad = invalid_areas(list(session.areas), session.areas)
         if bad:

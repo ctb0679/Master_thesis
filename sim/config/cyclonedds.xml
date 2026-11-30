@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Cyclone DDS settings for the Gazebo simulation (sim + navbim + controller +
+  thesis code = more than 30 ROS processes on one PC).
+  Use in every terminal:
+    export RMW_IMPLEMENTATION=rmw_cyclonedds_cpp
+    export CYCLONEDDS_URI=file://$HOME/Junaidali/Master_thesis/sim/config/cyclonedds.xml
+  Why Cyclone and not the default Fast DDS: under load, Fast DDS lost
+  lifecycle "change_state" replies at startup (navbim gpp_bim / controller_server
+  stayed inactive), see navbim_setup_log.md.
+-->
+<CycloneDDS xmlns="https://cdds.io/config">
+  <Domain id="any">
+    <Discovery>
+      <!-- default is 9: the 10th process on the PC fails with
+           "Failed to find a free participant index" -->
+      <MaxAutoParticipantIndex>200</MaxAutoParticipantIndex>
+    </Discovery>
+  </Domain>
+</CycloneDDS>

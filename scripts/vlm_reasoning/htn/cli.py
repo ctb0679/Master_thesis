@@ -47,9 +47,22 @@ def add_htn_args(parser):
     g.add_argument("--distance_table",
                    help="navbim walking-distance table (default "
                         "data/distances/<building>_preplanned_centre_walking_distances.json).")
+    s = parser.add_argument_group("Gazebo simulation (HTN only; navbim_setup_log.md F)")
+    s.add_argument("--sim", action="store_true",
+                   help="Drive the simulated A300 and use its camera instead of asking for image paths. "
+                        "Needs the simulation and navigation running and a terminal opened with "
+                        "sim/sim_shell.sh; run with /usr/bin/python3. The start room is where the robot stands.")
+    s.add_argument("--sim_views", type=int, default=4,
+                   help="Camera views per searched room, turning on the spot (default 4, 90 degrees apart).")
+    s.add_argument("--nav_model", help="navbim JSON with the room centres the robot drives to "
+                                       "(default data/IDAC_Model_preplanned.json).")
 
 
 def check_htn_args(parser, args):
+    if args.no_htn and args.sim:
+        parser.error("--sim drives the robot through the HTN; it cannot be used with --no-htn")
+    if args.sim_views < 1:
+        parser.error("--sim_views must be >= 1")
     if args.no_htn:
         if args.distance == "door_graph":
             parser.error("--distance door_graph needs the HTN's door graph; with --no-htn use navbim or euclidean")
@@ -72,6 +85,10 @@ class HTNSearch:
         self.args = args
         self.robot = select_robot(ROBOT_DIR / "urdf", ROBOT_DIR / "profiles", args.robot, note)
         self.key_to_guid = {s["name"]: s["guid"] for s in session.building["spaces"]}
+        start = self.key_to_guid[session.start_room]
+        self.sim = None
+        if getattr(args, "sim", False):
+            start = self._start_sim(args, session, start)
         door_states = args.door_states or default_door_states_path(llm_json, ROBOT_DIR)
         table = None
         args.distance = args.distance or "navbim"
@@ -82,7 +99,7 @@ class HTNSearch:
                     "distance_table": str(table) if table else None,
                     "search_algorithm": getattr(args, "search_algorithm", DEFAULT_ALGORITHM)}
         self.world, report = load_world(llm_json, full_json, self.robot, door_states,
-                                        self.key_to_guid[session.start_room], settings)
+                                        start, settings)
         for line in report:
             note(f"NOTE: {line}")
         if args.distance == "navbim":
@@ -102,12 +119,34 @@ class HTNSearch:
                                    + ". Use --search_algorithm held_karp or re-extract the IFC.")
         note(f"NOTE: rooms are ordered with {settings['search_algorithm']}.")
         self.planner = HTNPlanner(*build_domain())
-        self.perception = ManualImageBackend(session.detector)
+        if self.sim:
+            from .execution.ros_backends import GazeboCameraBackend, RosNavigation
+            self.perception = GazeboCameraBackend(self.sim, session.detector, args.sim_views)
+            self.navigation = RosNavigation(self.sim)
+        else:
+            self.perception = ManualImageBackend(session.detector)
+            self.navigation = None
         note(f"NOTE: HTN planning with robot '{self.robot.id}' (width {self.robot.width_m} m, "
             f"capabilities {self.robot.capabilities}); door states: {self.world.settings['door_states_source']}.")
         self.stairs = unlinked_stairs(full_json, set(self.world.spaces))
         for line in format_connectivity(connectivity_report(self.world, self.stairs), self._label):
             note(line)
+
+    def _start_sim(self, args, session, start):
+        """Connect to the simulated robot; the start room is where it stands."""
+        from .execution.ros_backends import DEFAULT_NAV_MODEL, RosRobot
+        self.sim = RosRobot(args.nav_model or DEFAULT_NAV_MODEL)
+        here = self.sim.current_room()
+        x, y, _ = self.sim.pose()
+        names = {g: k for k, g in self.key_to_guid.items()}
+        if here not in names:
+            raise RuntimeError(f"the simulated robot at ({x:.2f}, {y:.2f}) is in no room of this building")
+        if here != start:
+            note(f"NOTE: --sim: the robot stands in {names[here]}, not {session.start_room}; starting there.")
+            session.start_room = names[here]
+        note(f"NOTE: --sim: robot at ({x:.2f}, {y:.2f}) in {names[here]}; "
+             f"{args.sim_views} camera view(s) per searched room.")
+        return here
 
     def _label(self, space):
         s = self.world.spaces[space]
@@ -136,6 +175,11 @@ class HTNSearch:
     def run(self, session, interp, user_text):
         """One find_object or go_to_room task. Returns 'bye' or None, like
         SearchSession.run_task."""
+        if self.sim:                                    # after a failed drive the robot is elsewhere
+            here = self.sim.current_room()
+            if here in self.world.spaces and here != self.world.robot["space"]:
+                note(f"NOTE: --sim: the robot is in {self._label(here)}; planning from there.")
+                self.world.robot["space"] = here
         state, args = self.world.copy(), self.args
         if interp["task_type"] == "go_to_room":
             room = self.key_to_guid[interp["resolved_room"]]
@@ -153,12 +197,17 @@ class HTNSearch:
                   + (f", restricted to {session._label(interp['resolved_room'])}" if restricted else "")
                   + (f", recorded in {', '.join(session._label(r) for r in interp['rooms_with_target'])}"
                      if recorded else ""))
-            print("At each searched room, give an image path standing in for the camera "
-                  "('skip' = no image, 'bye' = end the session).")
+            if not self.sim:
+                print("At each searched room, give an image path standing in for the camera "
+                      "('skip' = no image, 'bye' = end the session).")
 
         logger = RunLogger(RESULTS_DIR, user_text)
         logger.write_json("connectivity.json", connectivity_report(state, self.stairs))
-        executor = PlanExecutor(self.planner, state, BeliefModel(), self.perception, SimulatedNavigation(),
+        navigation = SimulatedNavigation()
+        if self.sim:
+            navigation = self.navigation
+            self.perception.image_dir = logger.dir / "images"
+        executor = PlanExecutor(self.planner, state, BeliefModel(), self.perception, navigation,
                                 self.make_ranker(session), logger, args.miss_rate, args.detect_threshold,
                                 args.residual_mass, log=print)
         summary = executor.run(task)
@@ -167,7 +216,8 @@ class HTNSearch:
             "robot": self.robot.to_state(self.world.robot["space"]),
             "settings": {**state.settings, "miss_rate": args.miss_rate, "detect_threshold": args.detect_threshold,
                          "residual_mass": executor.residual_mass, "llm_temperature": args.llm_temperature,
-                         "seed": args.seed, "model": args.model},
+                         "seed": args.seed, "model": args.model,
+                         "detector_model": getattr(args, "detector_model", None)},
             **summary.to_dict(),
             "found_labels": [executor.label(s) for s in summary.found],
             "visit_order_labels": [executor.label(s) for s in summary.visit_order],

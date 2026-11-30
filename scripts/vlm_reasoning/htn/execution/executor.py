@@ -241,6 +241,8 @@ class PlanExecutor:
             executed.append(action.to_dict())
             if action.action == "record_result":
                 break
+        if not self.navigation.finish():
+            raise ExecutionError("navigation backend failed to reach the end of the step")
         if executed and executed[-1]["action"] == "navigate":         # go_to ends at the room centroid
             centroid = tuple(state.spaces[state.robot["space"]]["centroid"])
             travelled += math.dist(pos, centroid)

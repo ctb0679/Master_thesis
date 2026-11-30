@@ -17,6 +17,7 @@ from search_planners.common import euclidean  # noqa: F401
 from search_planners.held_karp import _greedy_nearest_neighbor, optimal_visit_order  # noqa: F401
 
 DEFAULT_MODEL = "qwen3.5:9b"
+DEFAULT_DETECTOR_MODEL = "qwen3.6:27b"   # vision check in interactive_search.py (--detector_model)
 DEFAULT_OLLAMA_HOST = "http://localhost:11434"
 MAX_RETRIES = 4
 # Seconds to wait for one Ollama reply. A 9B model on CPU reads ~10 prompt

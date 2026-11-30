@@ -79,6 +79,11 @@ class NavigationBackend(ABC):
     def execute(self, action):
         """Carry out one PrimitiveAction; False if it failed."""
 
+    def finish(self):
+        """End of one executed plan step: complete any movement the backend
+        has deferred (RosNavigation drives once per step). False if it failed."""
+        return True
+
 
 class SimulatedNavigation(NavigationBackend):
     """Every action succeeds at once; the executed actions are kept."""
