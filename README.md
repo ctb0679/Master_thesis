@@ -48,9 +48,12 @@ The pipeline has four stages:
    small room counts via Held-Karp, greedy nearest-neighbor as a fallback for
    larger buildings), starting from a start room. If `--start_room` is omitted or names a room that doesn't exist
    in the building, the first room listed in the cleaned JSON is used.
-3. **Visual confirmation** — at each planned stop, an image (standing in for
-   a robot's camera capture) is sent to a vision-capable model, which judges
-   whether the target is actually visible.
+3. **Visual confirmation** — at each planned stop, an image is sent to a
+   vision-capable model (`--detector_model`, default `qwen3.6:27b`), which
+   judges whether the target is actually visible. The image is either a file
+   path typed in (standing in for a camera capture) or, with `--sim`, taken by
+   the camera of a simulated Clearpath A300 that the HTN drives through the
+   building in Gazebo (section 7).
 
 An earlier iteration of this project (Neo4j graph + Cypher queries) is kept
 under [legacy_graph_pipeline/](legacy_graph_pipeline/) for reference but is
@@ -87,17 +90,28 @@ scripts/
                           selector.py (--search_algorithm); see its README.md
     interactive_search.py Full interactive REPL: interpret -> rank -> plan -> visual detect
     htn/                  HTN planning layer (core framework, object-search domain, executor);
-                          see docs/htn_design.md
+                          see docs/htn_design.md. htn/execution/ros_backends.py = navigation and
+                          camera backends for the Gazebo simulation (--sim, section 7)
     building_query.py     Answers building questions from <name>_full.json (plan -> compute -> answer)
     test_interpreter.py   Batch checker for the interpretation stage (no walking)
+sim/                    Gazebo simulation of the A300 in the IDAC building (section 7):
+  sim_shell.sh          Opens a clean terminal for the simulation (use for every terminal)
+  worlds/               idac.sdf + meshes/IDAC_Model.dae (made from the IFC with IfcConvert)
+  launch/               idac_sim.launch.py (Gazebo + robot + localization), idac_nav.launch.py
+                        (navbim + Nav2 controller)
+  config/               controller.yaml (MPPI and Regulated Pure Pursuit), cyclonedds.xml
+  scripts/              navbim_goto.py (drive to a room), ground_truth_localization.py, tf_relay.py
+  patches/              The navbim change the simulation needs (navbim is a separate repository)
 file_converters/        Standalone IFC <-> ifcJSON converters (ifc2json.py, json2ifc.py)
 results/                Output location for saved plans; results/htn_runs/ = one folder per HTN run
+                        (with --sim also images/ = the camera views)
 docs/                   htn_design.md (HTN design + decisions), references/ (papers)
 tests/htn/              pytest suite for the HTN layer (no Ollama needed; test_walking.py = navbim distances,
                         test_search_algorithm.py = --search_algorithm in the HTN)
 tests/search_planners/  Held-Karp regression (baseline from before the refactor), BLR, selector, --no-htn
 tests/navbim/           pytest suite for the walking-distance tables (no ROS needed)
-navbim_setup_log.md     Every navbim setup change on the Ubuntu PC (what / why / undo)
+navbim_setup_log.md     Every navbim and simulation setup change on the Ubuntu PC (what / why / undo),
+                        verified results; starts with "Current state and next steps"
 legacy_graph_pipeline/ Archived Neo4j-based approach (extraction, classification, query)
 testing_vlm.py          One-off smoke test for a local Ollama vision model
 requirements.txt        Actual pipeline dependencies (ifcopenshell, ollama)
@@ -111,14 +125,18 @@ venv/                   Local virtual environment (not portable — see Setup)
   should build its own rather than reuse the committed one — see Setup).
 - **[Ollama](https://ollama.com)** running locally (`http://localhost:11434`
   by default), with at least:
-  - a text/reasoning model for ranking, e.g. `qwen3.6:27b`
-  - a vision-capable model for the detection stage, e.g.
-    `qwen3-vl:30b-a3b-instruct`
+  - a text/reasoning model for interpretation and ranking (`--model`,
+    default `qwen3.5:9b`)
+  - a vision-capable model for the detection stage (`--detector_model`,
+    default `qwen3.6:27b`)
 
   Pull whichever models you intend to use:
   ```bash
+  ollama pull qwen3.5:9b
   ollama pull qwen3.6:27b
   ```
+- For the Gazebo simulation only (section 7): Ubuntu 24.04, ROS 2 Jazzy,
+  Gazebo Harmonic, the Clearpath simulator, Nav2 and navbim.
 - **ifcopenshell**, **shapely** and **numpy**: ifcopenshell only for generating/cleaning
   IFC files; shapely and numpy also for the HTN layer (approach points, URDF meshes).
   The `--no-htn` ranking/planning/detection path is stdlib-only.
@@ -267,6 +285,13 @@ move on without an image, or `bye` to end.
 `--softmax_temp` controls how sharp the softmax is (lower = the top-scored room
 takes more of the mass); `--min_prob` (alias `--threshold`) drops rooms whose
 own probability is negligible.
+
+`--model` (default `qwen3.5:9b`) interprets the input and ranks the rooms;
+`--detector_model` (default `qwen3.6:27b`) runs the visual detection. They are
+separate because `qwen3.5:9b`, told "Current location: Corridor", reported a
+fire extinguisher that was not in the image (3 of 3 runs, and none without the
+room name); `qwen3.6:27b` and `qwen3-vl:30b-a3b-instruct` did not (6 of 6 each).
+Both models are recorded in each HTN run's `summary.json`.
 
 Every Ollama call (interpretation, ranking, visual detection) uses the same
 sampling options so runs are reproducible: `--llm_temperature` (default 0.0,
@@ -490,6 +515,64 @@ The HTN layer (section 5) finds the option B table by the building name and
 uses it for the visit order by default (`--distance navbim`), so after step 7
 nothing else is needed: `interactive_search.py --cleaned_json data/cleaned_ifc/<Name>_llm.json ...`
 prints "visit order uses navbim walking distances from ..." at start-up.
+
+### 7. Gazebo simulation (A300 in the IDAC building)
+
+The HTN can drive a simulated Clearpath A300 through the IDAC building in Gazebo
+and use its camera for detection, instead of asking for image paths. navbim
+plans the route on its IFC-based maps, the Nav2 controller follows it, and the
+robot's position comes from Gazebo (ground truth). Runs on the Ubuntu PC; the
+full setup, every change and the verified results are in
+[navbim_setup_log.md](navbim_setup_log.md) (start with "Current state and next steps").
+
+Needs ROS 2 Jazzy, Gazebo Harmonic, the Clearpath simulator packages
+(`clearpath_gz`, `clearpath_nav2_demos`), Nav2 (MPPI and Regulated Pure Pursuit)
+and navbim built in `../navbim_ws` next to this repository (or set `NAVBIM_WS`)
+with the change in `sim/patches/` applied:
+
+```bash
+cd <navbim_ws>/src/navbim && patch -p1 < <this repo>/sim/patches/navbim_B7_use_robot_description.patch
+```
+
+Open **every** terminal with `bash sim/sim_shell.sh`. It starts a clean shell
+(ROS Jazzy + navbim only, ROS domain 42, Cyclone DDS) whatever `~/.bashrc`
+loads; other workspaces in the environment made the robot spawn without its
+odometry. Then, in three terminals:
+
+```bash
+# 1. Gazebo, the robot (spawned in the Corridor) and localization;
+#    wait until the robot is up. Headless keeps the simulation near real time.
+ros2 launch sim/launch/idac_sim.launch.py headless:=true
+
+# 2. navbim + Nav2 controller; wait for "Managed nodes are active" (twice)
+ros2 launch sim/launch/idac_nav.launch.py            # rviz:=False without RViz
+
+# 3. the thesis REPL on the simulated robot (ROS Python, not a venv)
+cd scripts/vlm_reasoning
+/usr/bin/python3 interactive_search.py --cleaned_json ../../data/cleaned_ifc/IDAC_Model_llm.json \
+  --miss_rate 0.2 --sim
+```
+
+With `--sim` the start room is the room the robot stands in. `navigate`
+actions drive the robot to the room's centre (once per step, not stopping in
+rooms it only passes); at each searched room it turns on the spot and takes
+`--sim_views` camera images (default 4, 90 degrees apart), each checked by the
+detector; a find in any view counts. The images are saved in the run's folder
+(`results/htn_runs/<run>/images/`). Doors are open in the simulation (the IFC
+door leaves are not in the world).
+
+To drive without the HTN: `/usr/bin/python3 sim/scripts/navbim_goto.py --room Lobby`
+(or `--xy X Y`; `--controller FollowPathRPP` for Regulated Pure Pursuit instead of MPPI).
+
+Known limits (details and next steps in the log):
+- The robot cannot pass narrow doors such as the 0.9 m Lab door: navbim plans
+  for a 0.3 m circle and enters the door diagonally, which the 0.995 x 0.665 m
+  A300 cannot follow. A failed drive ends the task.
+- With the Gazebo GUI the simulation can run several times slower than real
+  time; MPPI then drives into walls. Run headless, or use `FollowPathRPP`.
+- Don't run two simulations on one PC at once (they share `~/clearpath`).
+- The rooms only hold the IFC's untextured furniture, so there are no real
+  targets to find yet.
 
 ### Tests
 
