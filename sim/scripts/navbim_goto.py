@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Drive the robot to a pose or a room: navbim plans, Nav2 follows.
 
-  1. robot pose: TF map -> base_link (read from /a300_00000/tf directly)
+  1. robot pose: TF map -> base_link (read from the robot's /<ns>/tf directly)
   2. path: navbim action /navbim_compute_path_to_pose with that pose as start
      (use_start=True; navbim's gpp_bim does not look the robot pose up itself)
   3. drive: Nav2 action /follow_path (controller_server, sim/config/controller.yaml)
@@ -10,6 +10,7 @@ Needs the simulation (sim/launch/idac_sim.launch.py) and navigation
 (sim/launch/idac_nav.launch.py) running. Usage:
   /usr/bin/python3 sim/scripts/navbim_goto.py --room Lobby
   /usr/bin/python3 sim/scripts/navbim_goto.py --xy 36.68 23.96 [--yaw 1.57]
+  /usr/bin/python3 sim/scripts/navbim_goto.py --robot ugv02 --room Lobby
 
 Room targets are the room centres ("position") from the navbim JSON. A centre
 can be blocked (furniture, or a room inside another room's outline); then
@@ -35,6 +36,8 @@ from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
 from rclpy.time import Time
 from tf2_msgs.msg import TFMessage
 from tf2_ros import Buffer
+
+from sim_robots import ROBOTS, robot as robot_profile
 
 DEFAULT_NAV_MODEL = os.path.join(
     os.path.dirname(os.path.abspath(__file__)), '..', '..', 'data', 'IDAC_Model_preplanned.json')
@@ -195,6 +198,8 @@ def main():
     ap.add_argument('--yaw', type=float, help='goal heading in rad (default: along the path)')
     ap.add_argument('--controller', default='FollowPath', choices=('FollowPath', 'FollowPathRPP'),
                     help='Nav2 controller: FollowPath = MPPI (default), FollowPathRPP = Regulated Pure Pursuit')
+    ap.add_argument('--robot', default='a300', choices=list(ROBOTS),
+                    help='simulated robot, as in idac_nav.launch.py robot:=... (default: %(default)s)')
     ap.add_argument('--nav-model', default=DEFAULT_NAV_MODEL,
                     help='navbim JSON with the room centres (default: %(default)s)')
     args = ap.parse_args()
@@ -211,7 +216,9 @@ def main():
     node = Node('navbim_goto', parameter_overrides=[
         Parameter('use_sim_time', Parameter.Type.BOOL, True)])
     try:
-        ok, info = NavbimGoTo(node, controller=args.controller).go_to(x, y, args.yaw)
+        r = robot_profile(args.robot)
+        ok, info = NavbimGoTo(node, tf_topic=r['tf'], tf_static_topic=r['tf_static'],
+                              controller=args.controller).go_to(x, y, args.yaw)
         target = args.room or f'({x:.2f}, {y:.2f})'
         print(('REACHED ' if ok else 'FAILED ') + target)
         for k, v in info.items():

@@ -1,5 +1,7 @@
 """Backends for the Gazebo simulation (sim/README in navbim_setup_log.md F):
-the HTN's actions drive the simulated A300 and its camera feeds the detector.
+the HTN's actions drive the simulated robot (Clearpath A300 or Waveshare UGV02,
+detected from the running topics, names in sim/scripts/sim_robots.py) and its
+camera feeds the detector.
 
   RosRobot              one rclpy node: robot pose (TF), navbim + Nav2 driving
                         (sim/scripts/navbim_goto.py), camera, turning on the spot
@@ -45,10 +47,9 @@ from .backends import NavigationBackend, Observation, PerceptionBackend
 ROOT = Path(__file__).resolve().parents[4]
 sys.path.insert(0, str(ROOT / "sim" / "scripts"))
 from navbim_goto import NavbimGoTo  # noqa: E402  (sim/scripts is not a package)
+from sim_robots import ROBOTS, detect as detect_robot, robot as robot_profile  # noqa: E402
 
 DEFAULT_NAV_MODEL = ROOT / "data" / "IDAC_Model_preplanned.json"
-CMD_VEL = "/a300_00000/cmd_vel"
-CAMERA = "/a300_00000/sensors/camera_0/color/image"
 CAMERA_QOS = QoSProfile(depth=1, history=HistoryPolicy.KEEP_LAST, reliability=ReliabilityPolicy.RELIABLE)
 GOAL_CLEARANCE_M = 0.45   # wanted distance from a room goal to the nearest non-free map cell
 
@@ -131,13 +132,17 @@ def _wrap(angle):
 class RosRobot:
     """The simulated robot as the backends see it (one rclpy node)."""
 
-    def __init__(self, nav_model=DEFAULT_NAV_MODEL, log=print, controller="FollowPath", map_dir=None):
+    def __init__(self, nav_model=DEFAULT_NAV_MODEL, log=print, controller="FollowPath", map_dir=None,
+                 robot=None):
         if not rclpy.ok():
             rclpy.init()
         self.node = Node("htn_sim_robot", parameter_overrides=[
             Parameter("use_sim_time", Parameter.Type.BOOL, True)])
-        self.nav = NavbimGoTo(self.node, controller=controller)
         self.log = log
+        self.robot = robot_profile(robot or self._detect_robot())
+        log(f"NOTE: --sim: robot {self.robot['name']} (topics under /{self.robot['namespace']}/)")
+        self.nav = NavbimGoTo(self.node, tf_topic=self.robot["tf"], tf_static_topic=self.robot["tf_static"],
+                              controller=controller)
         map_dir = map_dir or default_map_dir()
         if map_dir is None:
             log("NOTE: --sim: navbim room maps not found (navbim_bringup not sourced?); "
@@ -148,10 +153,23 @@ class RosRobot:
                 log(f"NOTE: --sim: {r['name']}: centre {tuple(round(c, 2) for c in r['xy'])} is blocked or "
                     f"near an obstacle; goal moved to {tuple(round(c, 2) for c in r['goal'])} "
                     f"({r['clearance']:.2f} m clearance)")
-        self.cmd_vel = self.node.create_publisher(TwistStamped, CMD_VEL, 10)
+        self.cmd_vel = self.node.create_publisher(TwistStamped, self.robot["cmd_vel"], 10)
         self._image = None
-        self.node.create_subscription(Image, CAMERA, self._on_image, CAMERA_QOS)
+        self.node.create_subscription(Image, self.robot["camera"], self._on_image, CAMERA_QOS)
         self._wait_for_tf()
+
+    def _detect_robot(self, timeout=15.0):
+        """Name of the simulated robot whose TF topic exists (sim_robots.py)."""
+        end = time.monotonic() + timeout
+        while time.monotonic() < end:
+            name = detect_robot({t for t, _ in self.node.get_topic_names_and_types()})
+            if name:
+                return name
+            rclpy.spin_once(self.node, timeout_sec=0.2)
+        tf_topics = ", ".join(f"/{r['namespace']}/tf" for r in ROBOTS.values())
+        raise RuntimeError(f"no simulated robot found after {timeout:.0f} s (none of {tf_topics}): is the "
+                           "simulation running, and was this terminal opened with sim/sim_shell.sh "
+                           "(same ROS_DOMAIN_ID / RMW as the simulation)?")
 
     def _wait_for_tf(self, timeout=60.0):
         """Wait until map -> base_link exists (right after the simulation is
@@ -168,7 +186,7 @@ class RosRobot:
         frames = self.nav.tf_buffer._getFrameStrings()
         have = lambda f: f in frames
         if not frames:
-            why = ("no TF at all on /a300_00000/tf: is the simulation running, and was this terminal "
+            why = (f"no TF at all on {self.robot['tf']}: is the simulation running, and was this terminal "
                    "opened with sim/sim_shell.sh (same ROS_DOMAIN_ID / RMW as the simulation)?")
         elif not (have("odom") and have("base_link")):
             why = ("no odom -> base_link: the robot's odometry TF is missing (simulation started from a "

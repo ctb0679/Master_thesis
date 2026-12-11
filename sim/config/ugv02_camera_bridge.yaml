@@ -1,0 +1,22 @@
+# ros_gz_bridge for the UGV02's camera, in its own process
+# (sim/launch/idac_sim_ugv02.launch.py).
+#
+# Why separate: the images are 2.7 MB (1280x720 rgb8) and bridged RELIABLE.
+# When a reliable reader falls behind (e.g. a Python node that is busy), the
+# bridge's camera publish blocks, and in one shared bridge process that also
+# stalled odom and tf: odom fell from 28 Hz to 2 Hz while one camera reader
+# stopped reading (2026-12-11), and navigation then failed with TF
+# "extrapolation into the past". The A300's camera has its own bridge too.
+
+# RPi Camera Module 3 Wide, 1280x720 rgb8, frame camera_optical_link.
+- ros_topic_name: "camera/image"
+  gz_topic_name: "/camera"
+  ros_type_name: "sensor_msgs/msg/Image"
+  gz_type_name: "gz.msgs.Image"
+  direction: GZ_TO_ROS
+
+- ros_topic_name: "camera/camera_info"
+  gz_topic_name: "/camera_info"
+  ros_type_name: "sensor_msgs/msg/CameraInfo"
+  gz_type_name: "gz.msgs.CameraInfo"
+  direction: GZ_TO_ROS

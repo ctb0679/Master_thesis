@@ -4,11 +4,14 @@
 # <topic>scan</topic>, ...), which gz makes absolute (/cmd_vel, /scan, ...).
 # ROS side: relative names, so they land under the bridge's namespace
 # (default /ugv02, as Clearpath puts the A300 under /a300_00000).
-# /clock is bridged by a separate node in the launch file.
+# /clock and the camera (ugv02_camera_bridge.yaml) are bridged by separate
+# processes in the launch file.
 
 # Velocity command. TwistStamped like the A300 (Nav2 Jazzy and
-# ros_backends.py publish TwistStamped).
-- ros_topic_name: "cmd_vel"
+# ros_backends.py publish TwistStamped). Everyone publishes on cmd_vel;
+# sim/scripts/cmd_vel_timeout.py passes it on to cmd_vel_out and sends zero
+# after 0.5 s without a command (gz DiffDrive keeps the last command forever).
+- ros_topic_name: "cmd_vel_out"
   gz_topic_name: "/cmd_vel"
   ros_type_name: "geometry_msgs/msg/TwistStamped"
   gz_type_name: "gz.msgs.Twist"
@@ -41,19 +44,6 @@
   gz_topic_name: "/scan"
   ros_type_name: "sensor_msgs/msg/LaserScan"
   gz_type_name: "gz.msgs.LaserScan"
-  direction: GZ_TO_ROS
-
-# RPi Camera Module 3 Wide, 1280x720 rgb8, frame camera_optical_link.
-- ros_topic_name: "camera/image"
-  gz_topic_name: "/camera"
-  ros_type_name: "sensor_msgs/msg/Image"
-  gz_type_name: "gz.msgs.Image"
-  direction: GZ_TO_ROS
-
-- ros_topic_name: "camera/camera_info"
-  gz_topic_name: "/camera_info"
-  ros_type_name: "sensor_msgs/msg/CameraInfo"
-  gz_type_name: "gz.msgs.CameraInfo"
   direction: GZ_TO_ROS
 
 - ros_topic_name: "imu"

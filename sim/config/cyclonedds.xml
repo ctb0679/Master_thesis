@@ -11,6 +11,14 @@
 -->
 <CycloneDDS xmlns="https://cdds.io/config">
   <Domain id="any">
+    <General>
+      <!-- multicast only for discovery (SPDP), data always unicast. With the
+           default, a second reader on the camera topic (e.g. rqt_image_view)
+           made Cyclone send the 2.7 MB UGV02 images by multicast: the HTN's
+           reliable camera reader then got 26 images in 10 s, each 8-9 s old,
+           instead of 300 with 0.01 s lag (DGX Spark, 2026-12-11). -->
+      <AllowMulticast>spdp</AllowMulticast>
+    </General>
     <Discovery>
       <!-- default is 9: the 10th process on the PC fails with
            "Failed to find a free participant index" -->

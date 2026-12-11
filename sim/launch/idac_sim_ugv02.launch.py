@@ -9,8 +9,12 @@ itself what clearpath_gz does for the A300:
   3. ros_gz_sim create: spawns the URDF as model "<namespace>"
   4. ros_gz_bridge: /clock, and the topics in sim/config/ugv02_bridge.yaml
      under /<namespace>/ (cmd_vel, odom, tf, joint_states, scan, camera/image,
-     camera/camera_info, imu)
+     camera/camera_info, imu); the camera in its own bridge process
+     (ugv02_camera_bridge.yaml) so a slow camera reader cannot stall odom / tf
   5. sim/scripts/ground_truth_localization.py (map -> odom), as for the A300
+  6. sim/scripts/cmd_vel_timeout.py: /<ns>/cmd_vel -> /<ns>/cmd_vel_out (bridged
+     to Gazebo), zero after 0.5 s without a command; Gazebo's DiffDrive would
+     keep the last command forever
 
 TF tree: map -> odom (ground truth) -> base_footprint (DiffDrive odometry)
 -> base_link -> base_lidar_link, camera_link -> camera_optical_link, ...
@@ -21,8 +25,8 @@ URDF folder is not a ROS package; this file replaces that prefix with the
 absolute path of the folder that holds meshes/ (one level above the URDF's
 folder), so Gazebo finds them without a package or GZ_SIM_RESOURCE_PATH.
 
-Not changed: idac_nav.launch.py, controller.yaml, navbim_goto.py and
-ros_backends.py still use the A300's topics (/a300_00000/...).
+Navigation: ros2 launch sim/launch/idac_nav.launch.py robot:=ugv02 (UGV02 names
+in sim/scripts/sim_robots.py); interactive_search.py --sim detects the robot.
 
 Usage (in a terminal opened with sim/sim_shell.sh; never run two simulations at once):
   ros2 launch sim/launch/idac_sim_ugv02.launch.py                 # GUI, spawn in Corridor
@@ -42,7 +46,9 @@ WORLD_NAME = 'idac'
 SIM_DIR = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
 WORLD_FILE = os.path.join(SIM_DIR, 'worlds', f'{WORLD_NAME}.sdf')
 GT_SCRIPT = os.path.join(SIM_DIR, 'scripts', 'ground_truth_localization.py')
+CMD_VEL_TIMEOUT = os.path.join(SIM_DIR, 'scripts', 'cmd_vel_timeout.py')
 BRIDGE_CONFIG = os.path.join(SIM_DIR, 'config', 'ugv02_bridge.yaml')
+CAMERA_BRIDGE_CONFIG = os.path.join(SIM_DIR, 'config', 'ugv02_camera_bridge.yaml')
 DEFAULT_URDF = os.path.expanduser('~/Junaidali/UGV_Husky_URDF/urdf/ugv02_sim.urdf')
 MESH_PACKAGE = 'package://ugv_description/'
 
@@ -99,6 +105,10 @@ def robot_nodes(context):
         package='ros_gz_bridge', executable='parameter_bridge', name='ugv02_gz_bridge',
         namespace=ns, output='screen',
         parameters=[{'config_file': BRIDGE_CONFIG, 'use_sim_time': use_sim_time}])
+    camera_bridge = Node(
+        package='ros_gz_bridge', executable='parameter_bridge', name='ugv02_camera_gz_bridge',
+        namespace=ns, output='screen',
+        parameters=[{'config_file': CAMERA_BRIDGE_CONFIG, 'use_sim_time': use_sim_time}])
 
     # map -> odom from Gazebo's true robot pose. Model = spawned name; the URDF's
     # root link base_footprint is the odometry's child frame.
@@ -114,7 +124,13 @@ def robot_nodes(context):
              '-r', f'/tf_static:=/{ns}/tf_static'],
         output='screen')
 
-    return [robot_state_publisher, spawn, bridge, ground_truth_localization]
+    cmd_vel_timeout = ExecuteProcess(
+        name='cmd_vel_timeout',
+        cmd=['/usr/bin/python3', CMD_VEL_TIMEOUT, '--ros-args', '-r', f'__ns:=/{ns}'],
+        output='screen')
+
+    return [robot_state_publisher, spawn, bridge, camera_bridge, ground_truth_localization,
+            cmd_vel_timeout]
 
 
 def generate_launch_description():
