@@ -1,0 +1,63 @@
+{
+  "task": {
+    "name": "go_to",
+    "args": [
+      "3DsWwrAET2VRfR_BYHBzXe"
+    ],
+    "text": "go to printer room"
+  },
+  "robot": {
+    "id": "a300",
+    "space": "3DsWwrAET2VRfR_BYHBzXa",
+    "capabilities": [
+      "depth",
+      "navigate",
+      "rgb"
+    ],
+    "width_m": 0.665,
+    "safety_margin_m": 0.1,
+    "allow_exterior": false
+  },
+  "settings": {
+    "prob_mass": 0.9,
+    "min_prob": 0.01,
+    "max_visits_per_room": 1,
+    "distance": "navbim",
+    "search_algorithm": "held_karp",
+    "distance_table": "/home/idac_dgx/Junaidali/Master_thesis/data/distances/IDAC_Model_preplanned_centre_walking_distances.json",
+    "door_states_source": "/home/idac_dgx/Junaidali/Master_thesis/data/robot/door_states_IDAC.json",
+    "miss_rate": 0.2,
+    "detect_threshold": 0.0,
+    "residual_mass": 0.09999999999999998,
+    "llm_temperature": 0.0,
+    "seed": 42,
+    "model": "qwen3.5:9b",
+    "detector_model": "qwen3.5:9b"
+  },
+  "outcome": "reached",
+  "reason": "reached 1 (Printer room)",
+  "found": [],
+  "probability": null,
+  "unreachable": [],
+  "rankings": [],
+  "visit_order": [],
+  "travelled_m": 13.07,
+  "distance": "navbim",
+  "walking_m": 15.94,
+  "walking_legs": [
+    {
+      "from": "3DsWwrAET2VRfR_BYHBzXa",
+      "to": "3DsWwrAET2VRfR_BYHBzXe",
+      "metres": 15.94
+    }
+  ],
+  "iterations": 1,
+  "model_calls": {
+    "ranker": 0,
+    "detector": 0
+  },
+  "failure": null,
+  "log_dir": "/home/idac_dgx/Junaidali/Master_thesis/results/htn_runs/20261211_145807_go_to_printer_room",
+  "found_labels": [],
+  "visit_order_labels": []
+}

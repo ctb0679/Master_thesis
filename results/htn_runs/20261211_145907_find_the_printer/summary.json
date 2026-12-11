@@ -1,0 +1,169 @@
+{
+  "task": {
+    "name": "find_object",
+    "args": [
+      "printer",
+      "single"
+    ],
+    "text": "find the printer"
+  },
+  "robot": {
+    "id": "a300",
+    "space": "3DsWwrAET2VRfR_BYHBzXe",
+    "capabilities": [
+      "depth",
+      "navigate",
+      "rgb"
+    ],
+    "width_m": 0.665,
+    "safety_margin_m": 0.1,
+    "allow_exterior": false
+  },
+  "settings": {
+    "prob_mass": 0.9,
+    "min_prob": 0.01,
+    "max_visits_per_room": 1,
+    "distance": "navbim",
+    "search_algorithm": "held_karp",
+    "distance_table": "/home/idac_dgx/Junaidali/Master_thesis/data/distances/IDAC_Model_preplanned_centre_walking_distances.json",
+    "door_states_source": "/home/idac_dgx/Junaidali/Master_thesis/data/robot/door_states_IDAC.json",
+    "miss_rate": 0.2,
+    "detect_threshold": 0.0,
+    "residual_mass": 0.09999999999999998,
+    "llm_temperature": 0.0,
+    "seed": 42,
+    "model": "qwen3.5:9b",
+    "detector_model": "qwen3.5:9b"
+  },
+  "outcome": "not_found",
+  "reason": "remaining probability in reachable rooms 0.011 < residual_mass 0.100; unreachable rooms hold 0.000",
+  "found": [],
+  "probability": {
+    "reachable_searched": {
+      "prior": 0.9978,
+      "posterior": 0.9892,
+      "rooms": 1
+    },
+    "reachable_not_searched": {
+      "prior": 0.0022,
+      "posterior": 0.0108,
+      "rooms": 14
+    },
+    "unreachable": {
+      "prior": 0,
+      "posterior": 0,
+      "rooms": 0
+    }
+  },
+  "unreachable": [],
+  "rankings": [
+    {
+      "space": "3DsWwrAET2VRfR_BYHBzXe",
+      "probability": 0.9978308860668215,
+      "likelihood": 1.0,
+      "reasoning": "The room is explicitly named 'Printer room' and contains a Canon printer model in its equipment list."
+    },
+    {
+      "space": "3DsWwrAET2VRfR_BYHBzXg",
+      "probability": 0.00033473497124226787,
+      "likelihood": 0.2,
+      "reasoning": "This workspace has many desks and monitors where a shared or personal printer might be located, but it is not guaranteed."
+    },
+    {
+      "space": "3DsWwrAET2VRfR_BYHBzXd",
+      "probability": 0.00020302702293646208,
+      "likelihood": 0.15,
+      "reasoning": "As an office with desks and closets, there is a small chance a printer is stored here, though unlikely without specific equipment listed."
+    },
+    {
+      "space": "3DsWwrAET2VRfR_BYHBzXc",
+      "probability": 0.00020302702293646208,
+      "likelihood": 0.15,
+      "reasoning": "Similar to other offices, a printer could be present on a desk or in a closet, but the probability is low."
+    },
+    {
+      "space": "3DsWwrAET2VRfR_BYHBzXX",
+      "probability": 0.00020302702293646208,
+      "likelihood": 0.15,
+      "reasoning": "This office setup suggests a potential location for a printer, but none are listed in the equipment."
+    },
+    {
+      "space": "3DsWwrAET2VRfR_BYHBzXW",
+      "probability": 0.00020302702293646208,
+      "likelihood": 0.15,
+      "reasoning": "Another standard office environment where a printer might be found, despite not being listed in equipment."
+    },
+    {
+      "space": "3DsWwrAET2VRfR_BYHBzXZ",
+      "probability": 0.00020302702293646208,
+      "likelihood": 0.15,
+      "reasoning": "This office contains desks and monitors, offering a possibility for a printer to be present."
+    },
+    {
+      "space": "3DsWwrAET2VRfR_BYHBzXY",
+      "probability": 0.00020302702293646208,
+      "likelihood": 0.15,
+      "reasoning": "An office with basic furniture where a printer could potentially be located."
+    },
+    {
+      "space": "3DsWwrAET2VRfR_BYHBzXT",
+      "probability": 0.00020302702293646208,
+      "likelihood": 0.15,
+      "reasoning": "This office has desks and a closet, providing a slight chance of finding a printer."
+    },
+    {
+      "space": "3DsWwrAET2VRfR_BYHBzXV",
+      "probability": 0.00012314211416114432,
+      "likelihood": 0.1,
+      "reasoning": "Meeting rooms sometimes have printers for document distribution, but it is not standard equipment here."
+    },
+    {
+      "space": "3DsWwrAET2VRfR_BYHBzXS",
+      "probability": 7.468946774056728e-05,
+      "likelihood": 0.05,
+      "reasoning": "Although an office, it has no listed equipment, making the presence of a printer very unlikely."
+    },
+    {
+      "space": "3DsWwrAET2VRfR_BYHBzXh",
+      "probability": 7.468946774056728e-05,
+      "likelihood": 0.05,
+      "reasoning": "Storage rooms might house spare or old printers, but the likelihood is low without specific items listed."
+    },
+    {
+      "space": "3DsWwrAET2VRfR_BYHBzXb",
+      "probability": 5.0065847454234435e-05,
+      "likelihood": 0.01,
+      "reasoning": "Lobbies rarely contain printers unless they are large public buildings with a dedicated kiosk, which is not indicated."
+    },
+    {
+      "space": "3DsWwrAET2VRfR_BYHBzXa",
+      "probability": 4.530145214227172e-05,
+      "likelihood": 0.0,
+      "reasoning": "Corridors are passageways and do not typically house functional equipment like printers."
+    },
+    {
+      "space": "3DsWwrAET2VRfR_BYHBzXU",
+      "probability": 4.530145214227172e-05,
+      "likelihood": 0.0,
+      "reasoning": "Labs focus on scientific or technical work and do not typically include standard office printers unless specified."
+    }
+  ],
+  "visit_order": [
+    "3DsWwrAET2VRfR_BYHBzXe"
+  ],
+  "travelled_m": 0.0,
+  "distance": "navbim",
+  "walking_m": 0.0,
+  "walking_legs": [],
+  "iterations": 3,
+  "model_calls": {
+    "ranker": 1,
+    "detector": 4
+  },
+  "failure": null,
+  "log_dir": "/home/idac_dgx/Junaidali/Master_thesis/results/htn_runs/20261211_145907_find_the_printer",
+  "found_labels": [],
+  "visit_order_labels": [
+    "1 (Printer room)"
+  ]
+}

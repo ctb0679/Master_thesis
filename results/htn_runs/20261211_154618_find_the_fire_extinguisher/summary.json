@@ -1,0 +1,189 @@
+{
+  "task": {
+    "name": "find_object",
+    "args": [
+      "fire extinguisher",
+      "single"
+    ],
+    "text": "find the fire extinguisher"
+  },
+  "robot": {
+    "id": "a300",
+    "space": "3DsWwrAET2VRfR_BYHBzXa",
+    "capabilities": [
+      "depth",
+      "navigate",
+      "rgb"
+    ],
+    "width_m": 0.665,
+    "safety_margin_m": 0.1,
+    "allow_exterior": false
+  },
+  "settings": {
+    "prob_mass": 0.9,
+    "min_prob": 0.01,
+    "max_visits_per_room": 1,
+    "distance": "navbim",
+    "search_algorithm": "held_karp",
+    "distance_table": "/home/idac_dgx/Junaidali/Master_thesis/data/distances/IDAC_Model_preplanned_centre_walking_distances.json",
+    "door_states_source": "/home/idac_dgx/Junaidali/Master_thesis/data/robot/door_states_IDAC.json",
+    "miss_rate": 0.2,
+    "detect_threshold": 0.0,
+    "residual_mass": 0.09999999999999998,
+    "llm_temperature": 0.0,
+    "seed": 42,
+    "model": "qwen3.5:9b",
+    "detector_model": "qwen3.6:27b"
+  },
+  "outcome": "not_found",
+  "reason": "remaining probability in reachable rooms 0.051 < residual_mass 0.100; unreachable rooms hold 0.000",
+  "found": [],
+  "probability": {
+    "reachable_searched": {
+      "prior": 0.9491,
+      "posterior": 0.9491,
+      "rooms": 3
+    },
+    "reachable_not_searched": {
+      "prior": 0.0509,
+      "posterior": 0.0509,
+      "rooms": 12
+    },
+    "unreachable": {
+      "prior": 0,
+      "posterior": 0,
+      "rooms": 0
+    }
+  },
+  "unreachable": [],
+  "rankings": [
+    {
+      "space": "3DsWwrAET2VRfR_BYHBzXe",
+      "probability": 0.8008604082735634,
+      "likelihood": 0.8,
+      "reasoning": "Printer rooms often contain fire extinguishers due to the presence of high-risk electrical equipment and printers."
+    },
+    {
+      "space": "3DsWwrAET2VRfR_BYHBzXb",
+      "probability": 0.10838467018669189,
+      "likelihood": 0.6,
+      "reasoning": "Lobbies are common locations for fire safety equipment like extinguishers near exits."
+    },
+    {
+      "space": "3DsWwrAET2VRfR_BYHBzXa",
+      "probability": 0.03987249189983133,
+      "likelihood": 0.5,
+      "reasoning": "Corridors often have fire extinguishers mounted on walls for general building access."
+    },
+    {
+      "space": "3DsWwrAET2VRfR_BYHBzXS",
+      "probability": 0.01466827003822281,
+      "likelihood": 0.4,
+      "reasoning": "Empty offices may still have a fire extinguisher in the room or closet, though less likely than high-risk areas."
+    },
+    {
+      "space": "3DsWwrAET2VRfR_BYHBzXV",
+      "probability": 0.01466827003822281,
+      "likelihood": 0.4,
+      "reasoning": "Meeting rooms typically have one fire extinguisher for safety compliance."
+    },
+    {
+      "space": "3DsWwrAET2VRfR_BYHBzXh",
+      "probability": 0.0053961549846132184,
+      "likelihood": 0.3,
+      "reasoning": "Storage rooms might contain an extinguisher if they store flammable materials, but the room is currently empty."
+    },
+    {
+      "space": "3DsWwrAET2VRfR_BYHBzXd",
+      "probability": 0.001985134480214004,
+      "likelihood": 0.2,
+      "reasoning": "Standard office spaces usually have extinguishers in hallways or closets rather than inside the room itself."
+    },
+    {
+      "space": "3DsWwrAET2VRfR_BYHBzXc",
+      "probability": 0.001985134480214004,
+      "likelihood": 0.2,
+      "reasoning": "Standard office spaces usually have extinguishers in hallways or closets rather than inside the room itself."
+    },
+    {
+      "space": "3DsWwrAET2VRfR_BYHBzXX",
+      "probability": 0.001985134480214004,
+      "likelihood": 0.2,
+      "reasoning": "Standard office spaces usually have extinguishers in hallways or closets rather than inside the room itself."
+    },
+    {
+      "space": "3DsWwrAET2VRfR_BYHBzXW",
+      "probability": 0.001985134480214004,
+      "likelihood": 0.2,
+      "reasoning": "Standard office spaces usually have extinguishers in hallways or closets rather than inside the room itself."
+    },
+    {
+      "space": "3DsWwrAET2VRfR_BYHBzXZ",
+      "probability": 0.001985134480214004,
+      "likelihood": 0.2,
+      "reasoning": "Standard office spaces usually have extinguishers in hallways or closets rather than inside the room itself."
+    },
+    {
+      "space": "3DsWwrAET2VRfR_BYHBzXY",
+      "probability": 0.001985134480214004,
+      "likelihood": 0.2,
+      "reasoning": "Standard office spaces usually have extinguishers in hallways or closets rather than inside the room itself."
+    },
+    {
+      "space": "3DsWwrAET2VRfR_BYHBzXT",
+      "probability": 0.001985134480214004,
+      "likelihood": 0.2,
+      "reasoning": "Standard office spaces usually have extinguishers in hallways or closets rather than inside the room itself."
+    },
+    {
+      "space": "3DsWwrAET2VRfR_BYHBzXU",
+      "probability": 0.001985134480214004,
+      "likelihood": 0.2,
+      "reasoning": "Labs often require fire safety equipment, but the room is currently empty of listed equipment."
+    },
+    {
+      "space": "3DsWwrAET2VRfR_BYHBzXg",
+      "probability": 0.00026865873714252813,
+      "likelihood": 0.0,
+      "reasoning": "This workspace contains only computer monitors and office furniture with no fire safety equipment listed."
+    }
+  ],
+  "visit_order": [
+    "3DsWwrAET2VRfR_BYHBzXb",
+    "3DsWwrAET2VRfR_BYHBzXa",
+    "3DsWwrAET2VRfR_BYHBzXe"
+  ],
+  "travelled_m": 23.55,
+  "distance": "navbim",
+  "walking_m": 26.74,
+  "walking_legs": [
+    {
+      "from": "3DsWwrAET2VRfR_BYHBzXa",
+      "to": "3DsWwrAET2VRfR_BYHBzXb",
+      "metres": 5.4
+    },
+    {
+      "from": "3DsWwrAET2VRfR_BYHBzXb",
+      "to": "3DsWwrAET2VRfR_BYHBzXa",
+      "metres": 5.4
+    },
+    {
+      "from": "3DsWwrAET2VRfR_BYHBzXa",
+      "to": "3DsWwrAET2VRfR_BYHBzXe",
+      "metres": 15.94
+    }
+  ],
+  "iterations": 5,
+  "model_calls": {
+    "ranker": 1,
+    "detector": 12
+  },
+  "failure": null,
+  "log_dir": "/home/idac_dgx/Junaidali/Master_thesis/results/htn_runs/20261211_154618_find_the_fire_extinguisher",
+  "found_labels": [],
+  "visit_order_labels": [
+    "4 (Lobby)",
+    "5 (Corridor)",
+    "1 (Printer room)"
+  ]
+}
