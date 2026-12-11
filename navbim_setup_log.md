@@ -6,7 +6,14 @@ Newest entries at the bottom. Keep adding to it.
 
 ---
 
-## Current state and next steps (updated 2026-11-30, read this first)
+## Current state and next steps (updated 2026-12-11, read this first)
+
+**Moved to the DGX Spark (ARM64, 2026-12-09 to 2026-12-11).** navbim builds
+and the simulation runs on the Spark; section G lists every system change made
+there (build in a clean shell because of conda, rosdep, pip packages, damaged
+`.pyc` files). Thesis-repo changes from the move: C13 (camera QoS, room goals
+off furniture), C14 (`headless:=true` that really is headless), C15 (UGV02
+launch file). Results in D (2026-12-09/11).
 
 **What works.** The thesis HTN drives a simulated Clearpath A300 in the IDAC
 building in Gazebo and uses its camera:
@@ -19,7 +26,9 @@ Lobby -> Meeting_room, Lobby -> Office_1, Meeting_room -> Corridor.
 **How to start** (details in F, "Gazebo + navbim: how to start"). Open every
 terminal with `bash sim/sim_shell.sh`, then:
 1. `ros2 launch sim/launch/idac_sim.launch.py headless:=true` (wait until the robot TF is up)
-2. `ros2 launch sim/launch/idac_nav.launch.py` (wait for "Managed nodes are active", twice)
+2. `ros2 launch sim/launch/idac_nav.launch.py` (wait for "Managed nodes are active" **three times**:
+   map_infrastructure, gpp_bim, controller; the controller's comes last, a few seconds
+   later, and a goal sent before it is rejected: "Action server is inactive")
 3. `cd scripts/vlm_reasoning && /usr/bin/python3 interactive_search.py ... --sim`
 
 Run Gazebo headless: with the GUI the simulation ran several times slower than
@@ -38,6 +47,10 @@ simulations at once on one PC (`~/clearpath` is shared and regenerated at each l
    Nav2's progress checker uses wheel odometry, which keeps "moving".
 4. Gazebo step 6: put target objects into the rooms (the IFC rooms only have
    untextured furniture, mostly chairs and desks).
+5. Robot size (2026-12-11): the Printer_room door (0.9 m) stops the A300 like the
+   Lab door. Decide: switch to the UGV02 (≈ 0.25 × 0.23 m, our real robots; C15
+   spawns it, the rest of the stack still uses the A300's topics) or make navbim
+   plan for the A300's size (`robot_radius`).
 
 **Needed on another PC.** Ubuntu 24.04, ROS 2 Jazzy, Gazebo Harmonic,
 Clearpath simulator packages (`clearpath_gz`, `clearpath_nav2_demos`), Nav2
@@ -45,6 +58,7 @@ Clearpath simulator packages (`clearpath_gz`, `clearpath_nav2_demos`), Nav2
 change B7** (navbim lives in its own repo; the change is saved as
 `sim/patches/navbim_B7_use_robot_description.patch`, see B7), Ollama with
 `qwen3.5:9b` and `qwen3.6:27b`, and IfcConvert only to regenerate the mesh (C8).
+On an ARM64 machine (DGX Spark) follow section G instead of A for the system setup.
 `sim/sim_shell.sh` finds this repository itself and navbim at
 `<this repo>/../navbim_ws`; set `NAVBIM_WS` (and `ROS_SETUP`) if it is elsewhere.
 The paths below are those of the IDAC PC.
@@ -158,6 +172,9 @@ Run `cd ~/Junaidali/navbim_ws/src/navbim && git diff` to see all code changes at
 | C10 | Gazebo step 4 (2026-11-30): `sim/launch/idac_nav.launch.py`, `sim/config/controller.yaml`, `sim/config/cyclonedds.xml`, `sim/scripts/tf_relay.py`, `sim/scripts/navbim_goto.py` | Robot drives along navbim's paths. `idac_nav.launch.py` starts tf_relay (`/a300_00000/tf(_static)` → `/tf(_static)`), navbim bringup (`use_sim_time`, `use_robot_description:=False` (B7), params = navbim's own `navbim_params.yaml` + `SIM_OVERRIDES`: `global_costmap.robot_radius` 0.2 → 0.3, `global_costmap.inflation_layer.inflation_radius` 0.3 → 0.55, `gpp_bim.reuse_paths` → false, written to a temp file) and Nav2 `controller_server` (MPPI, from Clearpath's A300 demo config; local costmap from the Velodyne point cloud) with its lifecycle manager started 5 s later. `navbim_goto.py --room <name>` / `--xy X Y`: robot pose from TF → `/navbim_compute_path_to_pose` (use_start=true) → `/follow_path`; class `NavbimGoTo` is meant for the HTN backend (step 5) | `rm` the files; `git checkout` |
 | C11 | `sim/sim_shell.sh` (2026-11-30) | Clean terminal for the simulation (see F, "Gazebo + navbim: how to start") | `rm` |
 | C12 | Gazebo step 5 (2026-11-30): `scripts/vlm_reasoning/htn/execution/ros_backends.py` (new); `htn/execution/backends.py` (`NavigationBackend.finish()`, no-op by default); `htn/execution/executor.py` (calls `navigation.finish()` at the end of each executed step); `htn/cli.py` (`--sim`, `--sim_views`, `--nav_model`) | HTN actions run on the simulated A300. `RosRobot`: one rclpy node (pose from TF, `NavbimGoTo` from sim/scripts, camera `/a300_00000/sensors/camera_0/color/image`, turning on the spot via `/a300_00000/cmd_vel`). `RosNavigation`: `navigate` remembers the target space; the robot drives once (navbim route to that room's centre, rooms matched by IFC GUID) before `capture_rgb` / `manipulate_door` or at `finish()`, so it does not stop in rooms it only passes; `manipulate_door` is a no-op (no door leaves in the world). `GazeboCameraBackend`: N views (default 4, 90° apart), VisualDetector on each, best view reported (most confident find, else most confident miss); images in `results/htn_runs/<run>/images/`. `--sim`: start room = room the robot stands in; re-synced before every task. Without `--sim` nothing changes (ROS is not imported) | `rm` ros_backends.py; `git checkout` the three files |
+| C13 | `scripts/vlm_reasoning/htn/execution/ros_backends.py` (2026-12-11, DGX Spark): (1) camera subscription RELIABLE, depth 1 (`CAMERA_QOS`) instead of best effort (`qos_profile_sensor_data`); (2) new `free_goal()` + `default_map_dir()`: `navbim_rooms()` now gives each room a `goal`: the centre if it is ≥ `GOAL_CLEARANCE_M` (0.45 m) from every non-free cell of the room's navbim map, else the nearest map cell that is. Maps from the installed `navbim_bringup` (`nav_model/IDAC_Model/<floor>/<room>/<room>.yaml`); without them the centres are used as before. `drive_to_room` drives to `goal`; moved goals are logged at start ("NOTE: --sim: ... goal moved to ...") | (1) Every search on the Spark failed with "no usable camera image": a 640×480 rgb8 image is ~0.9 MB, Cyclone sends it as many UDP fragments, best effort drops the whole image when one fragment is lost (socket buffer 212 KB). Measured: best effort 10 images in 10 s, reliable 301. Probably also the cause of the "first run, no images" in D 2026-11-30. (2) Printer_room's centre (30.12, 24.32) lies on a table (map value 0): navbim's room planner refused it ("Goal Coordinates ... was in lethal cost"), gpp_bim timed out (error 207). New goals: Printer_room (30.75, 24.75); Office_4, Office_5–8 move ~0.2 m off the wall (centre clearance was 0.20–0.32 m); the 9 other rooms keep their centres | `git checkout scripts/vlm_reasoning/htn/execution/ros_backends.py` |
+| C14 | `sim/launch/idac_sim.launch.py` (2026-12-11): `headless:=true` now starts the Gazebo server itself (`gz sim -s -r -v 4 idac.sdf`) with the same `GZ_SIM_RESOURCE_PATH` (clearpath_gz worlds + meshes + all sourced `share` folders) and `/clock` bridge as `clearpath_gz/gz_sim.launch.py`; `headless:=false` still includes clearpath_gz's launch | The apt `ros-jazzy-clearpath-gz` 2.9.4 (on the Spark) has no headless option: it always starts `gz sim gui`. Without a display (or OpenGL context, also with `QT_QPA_PLATFORM=offscreen`) the GUI crashes and takes the server down: no `/clock`, no controller_manager, no odom. On the IDAC PC `headless` only worked because another `clearpath_gz` was found first (see F, `nupoor_ws`) | `git checkout sim/launch/idac_sim.launch.py` |
+| C15 | `sim/launch/idac_sim_ugv02.launch.py` + `sim/config/ugv02_bridge.yaml` (2026-12-10) | Waveshare UGV02 (`~/Junaidali/UGV_Husky_URDF/urdf/ugv02_sim.urdf`, our real robots, ≈ 0.25 × 0.23 m) in the IDAC world, without Clearpath: gz sim (+ `-s` with `headless:=true`), robot_state_publisher, `ros_gz_sim create` (model `ugv02`), bridge under `/ugv02/` (cmd_vel as TwistStamped, odom, tf, joint_states, scan, camera/image, camera/camera_info, imu), ground-truth localization (`model:=ugv02`, `base_frame:=base_footprint`). Replaces `package://ugv_description/` in the URDF with the absolute path of the folder holding `meshes/`. Args: `headless`, `urdf`, `namespace`, `x`, `y`, `z`, `yaw`, `localization`. Not changed: idac_nav.launch.py, controller.yaml, navbim_goto.py, ros_backends.py still use `/a300_00000/...` | `rm` both files |
 
 Launch now: `ros2 launch navbim_bringup bringup_launch.py ifc:=IDAC_Model`
 
@@ -181,6 +198,10 @@ Launch now: `ros2 launch navbim_bringup bringup_launch.py ifc:=IDAC_Model`
 - **2026-11-30:** why the robot gets stuck at doors (two different causes). (1) Corridor -> Lobby (1.69 m door) failed in the user's run with the Gazebo GUI (sim much slower than real time). Reproduced at real_time_factor 0.25 (gz service /world/idac/set_physics), twice: MPPI turned on the spot and drove straight north at x 35.7 into the wall beside the door (wedged at (35.72-35.76, 19.58), camera inside the wall); at rtf 1.0 the same drive swings east and passes at x 36.8 (5.3 m, 19-24 s, both directions). controller_server logs 'Control loop missed its desired rate' continuously at rtf 0.25 (loop on wall time, MPPI shifts its warm start by model_dt). Wedged robot is never aborted: the wheels spin, wheel odometry reports 0.3 m/s, and the progress checker works in the odom frame. Regulated Pure Pursuit (new `FollowPathRPP` in sim/config/controller.yaml, `navbim_goto.py --controller FollowPathRPP`) passed the same case at rtf 0.25 (77 s wall, 0.26 m). (2) Lab door (0.9 m): fails with MPPI and RPP at rtf 1.0 (RPP: 'detected collision ahead' x16, stops at (23.92, 19.63), error 104 patience exceeded). The door position is right: lidar shows the opening at x 22.94-24.51 with no points within 0.6 m of navbim's door node (23.544, 20.223), IFC placement 23.11 + 0.9 m. navbim's path enters it diagonally (135 deg, 117 deg), is straight (90 deg) for only 0.5 m and turns 153 deg right behind it: fine for navbim's 0.3 m circle, impossible for the 0.995 x 0.665 m A300 in a 0.9 m door. Earlier hypothesis (door node offset from the mesh opening) was wrong.
 - **2026-11-30:** Lab NOT reached yet: from the Corridor (31.06 m path) the robot got to the Lab door (node 24, IfcDoor `1TBRTxOmH2qOCfGLFJR1Fl`, "900 x 2136", the narrowest door type) and did not get through within 300 s; no abort, no error. A test spawned at (25.0, 20.0) did not move at all (probably spawned against furniture; position was a guess). Since then the controller footprint is the exact A300 size (0.995 × 0.665 m) instead of Clearpath's padded 0.99 × 0.698 m.
 - **2026-11-30:** Lab, second try (Cyclone DDS, exact footprint, 15.05 m path from the Corridor): the robot stops at **exactly the same point** as the first time, (23.5795, 20.0727), yaw ≈ 140°, while the controller still sends 0.48 m/s forward. The robot camera there shows a **closed wall corner, no doorway**. The local costmap is fine (lidar cloud in `lidar3d_0_laser`, 13 500 points; 2 034 lethal cells). So the robot is pushed into a wall right at navbim's door node 24 (23.544, 20.223). **Hypothesis (not checked):** the door hole in the Gazebo mesh is not where navbim's door node is. The IfcDoor placement point is (23.11, 20.15); if that is a door corner, the 0.9 m hole is either x 23.11–24.01 (centre 23.56 ≈ navbim's node) or x 22.21–23.11. Check in the Gazebo GUI (top view) at the Lab door.
+- **2026-12-09 (DGX Spark):** `colcon build --symlink-install --packages-skip nav2_system_tests` in a clean shell (G1): 57 packages in 5 min 2 s, exit 0, default parallel workers, no `MAKEFLAGS` limit (128 GB RAM). Remaining stderr is harmless: GCC "parameter passing for argument of type std::pair ... changed in GCC 10.1" notes (normal on ARM64; also from `xsimd` in MPPI), Boost.Geometry `-Wmaybe-uninitialized` in navbim_topomap_server, `pytest-repeat` "Unbuilt egg". No x86-only flags (`-msse`, `-mavx`, `-march`) anywhere.
+- **2026-12-09 (DGX Spark, before C13):** "go to printer room" / "find the printer" failed with "navbim planning failed (status 6, error_code 207: Timeout waiting for room planner)"; room_planner_server: "Goal Coordinates of (30.118000, 24.319000) was in lethal cost". "find the kitchen": every view "no usable camera image in 20 s ... last seen none". Camera itself fine at the time: Gazebo 29 Hz, ROS topic ~13 Hz (best-effort count), rtf 1.0.
+- **2026-12-10 (DGX Spark):** UGV02 launch (C15), headless, own ROS domain + `GZ_PARTITION`: spawn OK in the Corridor; odom 28 Hz, scan 10 Hz, imu 20 Hz, camera 30 Hz (1280×720 rgb8, reliable subscriber: 242 images in 8 s); frame ids `base_lidar_link`, `camera_optical_link`, `odom`; TF map → odom → base_footprint → base_link; after a 6 m drive TF = Gazebo truth to 1 mm (41.117, 19.163). Camera ≈ 0.10 m above the floor (sees chair legs; desks hide what is on them). Gazebo warns that `gz_frame_id` is not in the SDF spec; the frame ids are right anyway. **Gazebo's DiffDrive has no command timeout**: the robot kept driving after the last `cmd_vel` until a zero command was sent (the A300 stops after 0.5 s via twist_mux).
+- **2026-12-11 (DGX Spark, with C13 + C14):** A300, headless, Corridor → Printer_room: navbim planned 17.48 m to the new goal (30.75, 24.75) (before: timeout), 4/4 camera views captured in ≤ 0.6 s each (before: 0/4 in 20 s each). Drive FAILED: the robot reached the Workspace and stuck at the 0.9 m Printer_room door; cancelled after 600 s, 1.55 m from the goal (status 5); camera shows a wall edge. Same cause as the Lab door (D 2026-11-30): 0.995 × 0.665 m robot on paths planned for a small circle. 134 tests pass.
 
 ---
 
@@ -208,9 +229,14 @@ Launch now: `ros2 launch navbim_bringup bringup_launch.py ifc:=IDAC_Model`
 - [x] Gazebo step 4: robot follows navbim's paths (C10, B7, 2026-11-30). Works for Lobby, Meeting_room, Office_1
 - [ ] Gazebo step 4: robot does not get through the 0.9 m Lab door yet (see D). Next: watch it in the GUI + RViz (local costmap), then tune MPPI (CostCritic, inflation) or check the real opening width in the mesh
 - [ ] Optional: let `/navigate_to_pose` work too: gpp_bim rejects `use_start=False` (`gpp_bim_server.cpp` ~line 381); it could look up the robot pose from TF instead (C++ change + rebuild). Not needed while `navbim_goto.py` is used
-- [x] Gazebo step 5: HTN drives the simulated robot and uses its camera (C12, 2026-11-30): `interactive_search.py ... --sim`. Open: images are sometimes missing under heavy load (a view is then skipped); a failed drive (e.g. the Lab door) ends the task with an ExecutionError, it is not replanned around
+- [x] Gazebo step 5: HTN drives the simulated robot and uses its camera (C12, 2026-11-30): `interactive_search.py ... --sim`. Open: a failed drive (e.g. the Lab door) ends the task with an ExecutionError, it is not replanned around. (Missing images: cause found and fixed 2026-12-11, C13: best-effort QoS)
 - [ ] Gazebo step 6: put target objects (Gazebo Fuel models) in the rooms; the IFC mesh is untextured grey
 - [ ] Decide whether the 55 MB `IDAC_Model.dae` goes into git (GitHub warns > 50 MB) or into `.gitignore` (it can be rebuilt with the C8 command)
+- [x] Move to the DGX Spark (G, 2026-12-09 to 2026-12-11): navbim builds, simulation + navigation run headless, camera and Printer_room goal fixed (C13, C14)
+- [ ] A300 does not get through the 0.9 m Printer_room door either (D 2026-12-11). Decide: UGV02 (C15) or navbim `robot_radius` for the A300
+- [ ] If the UGV02 is used: switch the rest of the stack from `/a300_00000/...` (idac_nav.launch.py remaps, controller.yaml: odom topic, footprint ≈ 0.25 × 0.23 m, costmap from the 2D `LaserScan` `/ugv02/scan` instead of the Velodyne cloud; navbim_goto.py TF topics; ros_backends.py `CMD_VEL`, `CAMERA`); add a cmd_vel timeout (DiffDrive keeps the last command forever); measure the real camera/lidar mounts (URDF says "update after measuring")
+- [ ] IfcConvert for ARM64 on the Spark (G6): only needed to regenerate the Gazebo mesh (C8)
+- [ ] Commit C13–C15 and this log (not committed yet, 2026-12-11)
 
 ---
 
@@ -259,3 +285,28 @@ Launch now: `ros2 launch navbim_bringup bringup_launch.py ifc:=IDAC_Model`
 - Scripts that test the stack must not use `pkill -f <pattern>`: it also matched the test's own shell. Use PIDs / process groups.
 
 **Known problem:** `ros2 param get`, `ros2 action send_goal` etc. from a second terminal hang (requests never reach navbim). Communication inside the navbim launch works fine.
+
+---
+
+## G. DGX Spark (ARM64, DGX OS / Ubuntu 24.04), 2026-12-09 to 2026-12-11
+
+Same paths as the IDAC PC (`~/Junaidali/navbim_ws`, `~/Junaidali/Master_thesis`).
+navbim's source was copied from the IDAC PC with its local changes (B1–B7);
+nothing in `src/` was edited on the Spark. Nothing here was arm64-specific in
+the end: every needed apt package and pip wheel exists for aarch64.
+
+| # | What | Why | Undo |
+|---|------|-----|------|
+| G1 | Build only in a clean shell: `env -i HOME=$HOME TERM=$TERM PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin bash --noprofile --norc -c 'source /opt/ros/jazzy/setup.bash; cd ~/Junaidali/navbim_ws; colcon build --symlink-install --packages-skip nav2_system_tests 2>&1 \| tee ~/build.log'`. Deleted the `build/ install/ log/` of the failed first build | `~/.bashrc` activates conda's `base` env (lines ~119–132), so CMake found `~/miniconda3/bin/python3` (3.13) instead of `/usr/bin/python3` (3.12): `ModuleNotFoundError: No module named 'catkin_pkg'` in nav2_common, nav_2d_msgs, navbim_msgs, navbim_description. `CMakeCache.txt` keeps the Python it found, so the failed build folders had to go. `sim/sim_shell.sh` already starts such a clean shell. Optional: `conda config --set auto_activate_base false` | — (build folders are regenerated) |
+| G2 | `rosdep install --from-paths src --ignore-src -y --skip-keys "slam_toolbox nlohmann_json"` (= A4) installed 8 apt packages: `ros-jazzy-test-msgs`, `ros-jazzy-tf-transformations`, `ros-jazzy-point-cloud-transport-plugins`, `python3-transforms3d`, `python3-networkx`, `python3-shapely`, `python3-zmq`, `lcov` | Second build failure: nav2_util `find_package(test_msgs)` failed. All 8 have arm64 packages | `sudo apt remove <package>` |
+| G3 | Deleted the 3 `__pycache__` folders in `navbim_ws/src/navbim` (`navbim_bringup/launch`, `navbim_nav_model_gen/navbim_nav_model_gen`, `navbim_bim_server/navbim_bim_server`), 2026-12-11 | 16 of 17 copied `.pyc` files were damaged (probably in the copy): `bim_server` died at every navigation start with `ValueError: bad marshal data`. Not tracked by git; Python rebuilt them from the `.py` files (checked: 5 new files load, `git status` unchanged) | — (regenerated automatically) |
+| G4 | Python packages (= A2) into `~/.local`, 2026-12-11: `/usr/bin/python3 -m pip install --break-system-packages "numpy==1.26.4" "networkx>=3.4" "open3d>=0.18.0" "dash==3.2.0" "plotly==6.3.1" "ifcopenshell==0.8.5" "ladybug-geometry-polyskel==1.7.50"`. Result: ifcopenshell 0.8.5, open3d 0.20.0, dash 3.2.0, plotly 6.3.1, ladybug-geometry-polyskel 1.7.50, networkx 3.7 (+ 14 dependencies; blinker 1.7 → 1.9) | `bim_server` needs ifcopenshell; the generator needs open3d etc.; B1 (`edges="links"`) needs networkx ≥ 3.4 (apt has 2.8.8). **Without `--ignore-installed`** (unlike A2): that would reinstall 45 packages incl. setuptools 84, while navbim's Dockerfile pins `setuptools<80`. numpy kept at 1.26.4 (cv_bridge / OpenCV are built against numpy 1). Checked: bim_server and nav_model_gen import, IDAC IFC opens (IFC4X3, 15 spaces), rclpy + cv_bridge + cv2 import, 134 tests pass | `pip uninstall --break-system-packages <package>` |
+| G5 | Kernel UDP buffer: **not changed** (`net.core.rmem_max` = 212992) | C13 (reliable camera QoS) was enough. If large topics still drop: `sudo sysctl -w net.core.rmem_max=2147483647` + `<Internal><SocketReceiveBufferSize min="10MB"/></Internal>` in `sim/config/cyclonedds.xml` (ROS 2 docs' Cyclone tuning; the sysctl is lost at reboot unless put in `/etc/sysctl.d/`) | — |
+| G6 | IfcConvert (= A3): **not installed** | The Dockerfile / A3 download is an x86_64 binary. Only needed to regenerate the Gazebo mesh (C8); needs an aarch64 build | — |
+
+**Things worth knowing on the Spark**
+- Network: the only real interface is Wi-Fi (`wlP9s9`), plus docker bridges and tailscale. All ROS traffic of the simulation stays on this machine.
+- `ros2 topic hz` on the camera uses best effort too, so it shows lower rates than the camera really has (13 Hz shown, 29–30 Hz real).
+- Harmless at simulation start: `joy_node` "Couldn't open joystick /dev/input/ps4" (Clearpath teleop), `libEGL warning: ... failed to create dri2 screen` (Gazebo, headless rendering works anyway).
+- `idac_nav.launch.py` with RViz needs a display; from a shell without one use `rviz:=False` (RViz crashing takes the whole launch down).
+- Testing two simulations side by side (e.g. A300 + UGV02): use a different `ROS_DOMAIN_ID` and `GZ_PARTITION` for the second one, otherwise their Gazebo topics (`/clock`, `/world/idac/...`) mix. `~/clearpath` is only used by the A300 launch.

@@ -1,0 +1,63 @@
+# ros_gz_bridge topics for the Waveshare UGV02 (sim/launch/idac_sim_ugv02.launch.py).
+#
+# Gazebo side: the topic names set in ugv02_sim.urdf (<topic>cmd_vel</topic>,
+# <topic>scan</topic>, ...), which gz makes absolute (/cmd_vel, /scan, ...).
+# ROS side: relative names, so they land under the bridge's namespace
+# (default /ugv02, as Clearpath puts the A300 under /a300_00000).
+# /clock is bridged by a separate node in the launch file.
+
+# Velocity command. TwistStamped like the A300 (Nav2 Jazzy and
+# ros_backends.py publish TwistStamped).
+- ros_topic_name: "cmd_vel"
+  gz_topic_name: "/cmd_vel"
+  ros_type_name: "geometry_msgs/msg/TwistStamped"
+  gz_type_name: "gz.msgs.Twist"
+  direction: ROS_TO_GZ
+
+# Wheel odometry from the DiffDrive plugin (frame odom -> base_footprint).
+- ros_topic_name: "odom"
+  gz_topic_name: "/odom"
+  ros_type_name: "nav_msgs/msg/Odometry"
+  gz_type_name: "gz.msgs.Odometry"
+  direction: GZ_TO_ROS
+
+# odom -> base_footprint TF. The URDF sends it to a dummy topic because on the
+# real robot an EKF publishes it; the simulation has no EKF, so the DiffDrive
+# TF is used directly.
+- ros_topic_name: "tf"
+  gz_topic_name: "/diff_drive/tf_unused"
+  ros_type_name: "tf2_msgs/msg/TFMessage"
+  gz_type_name: "gz.msgs.Pose_V"
+  direction: GZ_TO_ROS
+
+- ros_topic_name: "joint_states"
+  gz_topic_name: "/joint_states"
+  ros_type_name: "sensor_msgs/msg/JointState"
+  gz_type_name: "gz.msgs.Model"
+  direction: GZ_TO_ROS
+
+# RPLidar A1M8 (2D, 360 samples, 8 m), frame base_lidar_link.
+- ros_topic_name: "scan"
+  gz_topic_name: "/scan"
+  ros_type_name: "sensor_msgs/msg/LaserScan"
+  gz_type_name: "gz.msgs.LaserScan"
+  direction: GZ_TO_ROS
+
+# RPi Camera Module 3 Wide, 1280x720 rgb8, frame camera_optical_link.
+- ros_topic_name: "camera/image"
+  gz_topic_name: "/camera"
+  ros_type_name: "sensor_msgs/msg/Image"
+  gz_type_name: "gz.msgs.Image"
+  direction: GZ_TO_ROS
+
+- ros_topic_name: "camera/camera_info"
+  gz_topic_name: "/camera_info"
+  ros_type_name: "sensor_msgs/msg/CameraInfo"
+  gz_type_name: "gz.msgs.CameraInfo"
+  direction: GZ_TO_ROS
+
+- ros_topic_name: "imu"
+  gz_topic_name: "/imu"
+  ros_type_name: "sensor_msgs/msg/Imu"
+  gz_type_name: "gz.msgs.IMU"
+  direction: GZ_TO_ROS

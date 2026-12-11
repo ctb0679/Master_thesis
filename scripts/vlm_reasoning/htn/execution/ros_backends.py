@@ -14,7 +14,16 @@ Python (/usr/bin/python3).
 Room positions: the navbim room centres ("position" of the room nodes in the
 navbim JSON), matched to the HTN's spaces by IFC GUID. They are the centres
 navbim plans to; the HTN's own centroids are only used for its distance
-bookkeeping.
+bookkeeping. A centre can lie on furniture (Printer_room: a table, so navbim's
+room planner refuses it as "in lethal cost") or close to a wall; then the
+robot drives to the nearest point of the room's navbim map with at least
+GOAL_CLEARANCE_M to anything not free (free_goal). The maps are read from the
+installed navbim_bringup package (nav_model/IDAC_Model/<floor>/<room>/).
+
+Camera: subscribed RELIABLE, depth 1. A 640x480 rgb8 image is ~0.9 MB, which
+Cyclone DDS sends as many UDP fragments; with best effort (sensor_data QoS) one
+lost fragment loses the whole image, and on the DGX Spark (212 KB socket
+buffer) nearly all were lost: 10 images in 10 s best effort, 301 reliable.
 """
 
 import json
@@ -27,7 +36,7 @@ import rclpy
 from geometry_msgs.msg import TwistStamped
 from rclpy.node import Node
 from rclpy.parameter import Parameter
-from rclpy.qos import qos_profile_sensor_data
+from rclpy.qos import HistoryPolicy, QoSProfile, ReliabilityPolicy
 from rclpy.time import Time
 from sensor_msgs.msg import Image
 
@@ -40,14 +49,69 @@ from navbim_goto import NavbimGoTo  # noqa: E402  (sim/scripts is not a package)
 DEFAULT_NAV_MODEL = ROOT / "data" / "IDAC_Model_preplanned.json"
 CMD_VEL = "/a300_00000/cmd_vel"
 CAMERA = "/a300_00000/sensors/camera_0/color/image"
+CAMERA_QOS = QoSProfile(depth=1, history=HistoryPolicy.KEEP_LAST, reliability=ReliabilityPolicy.RELIABLE)
+GOAL_CLEARANCE_M = 0.45   # wanted distance from a room goal to the nearest non-free map cell
 
 
-def navbim_rooms(nav_model_json):
-    """{ifc_guid: {"name", "xy", "polygon"}} for the room nodes of a navbim JSON."""
+def default_map_dir():
+    """navbim's room maps for the IDAC model (installed navbim_bringup), or None."""
+    try:
+        from ament_index_python.packages import get_package_share_directory
+        d = Path(get_package_share_directory("navbim_bringup")) / "nav_model" / "IDAC_Model"
+    except Exception:  # package not found: navbim not sourced
+        return None
+    return d if d.is_dir() else None
+
+
+def free_goal(xy, map_yaml, min_clearance=GOAL_CLEARANCE_M):
+    """Goal in a room map (map_server yaml + image): `xy` itself if its cell is
+    free and at least `min_clearance` from every non-free cell (occupied or
+    unknown), else the nearest cell that is; if no cell is, the cell with the
+    most clearance. -> ((x, y), clearance_m, moved)"""
+    import cv2
+    import numpy as np
+    import yaml
+
+    meta = yaml.safe_load(Path(map_yaml).read_text())
+    img = cv2.imread(str(Path(map_yaml).parent / meta["image"]), cv2.IMREAD_GRAYSCALE)
+    if img is None:
+        raise FileNotFoundError(Path(map_yaml).parent / meta["image"])
+    occ = (255.0 - img) / 255.0 if not meta.get("negate", 0) else img / 255.0
+    free = (occ < meta["free_thresh"]).astype(np.uint8)
+    res, (ox, oy) = meta["resolution"], meta["origin"][:2]
+    h, w = img.shape
+    clear = cv2.distanceTransform(free, cv2.DIST_L2, 5) * res     # m to the nearest non-free cell
+
+    c, r = int((xy[0] - ox) / res), h - 1 - int((xy[1] - oy) / res)
+    here = clear[r, c] if 0 <= r < h and 0 <= c < w else 0.0
+    if here >= min_clearance:
+        return tuple(xy), float(here), False
+    rows, cols = np.nonzero(clear >= min(min_clearance, clear.max()))
+    xs, ys = ox + (cols + 0.5) * res, oy + (h - rows - 0.5) * res
+    k = int(np.argmin(np.hypot(xs - xy[0], ys - xy[1])))
+    return (float(xs[k]), float(ys[k])), float(clear[rows[k], cols[k]]), True
+
+
+def navbim_rooms(nav_model_json, map_dir=None):
+    """{ifc_guid: {"name", "xy", "goal", "clearance", "polygon"}} for the room
+    nodes of a navbim JSON. xy = navbim's room centre; goal = where the robot
+    drives to (free_goal of the centre in the room map from `map_dir`, or the
+    centre if there is no map; clearance is then None)."""
     nodes = json.loads(Path(nav_model_json).read_text())["nodes"]
-    return {n["ifc_guid"]: {"name": n["name"], "xy": (n["position"]["x"], n["position"]["y"]),
-                            "polygon": n["polygon"]["coordinates"][0]}
-            for n in nodes if n.get("type") == "room" and n.get("ifc_guid")}
+    rooms = {}
+    for n in nodes:
+        if n.get("type") != "room" or not n.get("ifc_guid"):
+            continue
+        xy = (n["position"]["x"], n["position"]["y"])
+        goal, clearance = xy, None
+        floors = n.get("floor") or []
+        if map_dir is not None and floors:
+            map_yaml = Path(map_dir) / floors[0] / n["name"] / f"{n['name']}.yaml"
+            if map_yaml.is_file():
+                goal, clearance, _ = free_goal(xy, map_yaml)
+        rooms[n["ifc_guid"]] = {"name": n["name"], "xy": xy, "goal": goal, "clearance": clearance,
+                                "polygon": n["polygon"]["coordinates"][0]}
+    return rooms
 
 
 def _inside(xy, polygon):
@@ -67,17 +131,26 @@ def _wrap(angle):
 class RosRobot:
     """The simulated robot as the backends see it (one rclpy node)."""
 
-    def __init__(self, nav_model=DEFAULT_NAV_MODEL, log=print, controller="FollowPath"):
+    def __init__(self, nav_model=DEFAULT_NAV_MODEL, log=print, controller="FollowPath", map_dir=None):
         if not rclpy.ok():
             rclpy.init()
         self.node = Node("htn_sim_robot", parameter_overrides=[
             Parameter("use_sim_time", Parameter.Type.BOOL, True)])
         self.nav = NavbimGoTo(self.node, controller=controller)
-        self.rooms = navbim_rooms(nav_model)
         self.log = log
+        map_dir = map_dir or default_map_dir()
+        if map_dir is None:
+            log("NOTE: --sim: navbim room maps not found (navbim_bringup not sourced?); "
+                "driving to the room centres, also where they are blocked")
+        self.rooms = navbim_rooms(nav_model, map_dir)
+        for r in self.rooms.values():
+            if r["goal"] != r["xy"]:
+                log(f"NOTE: --sim: {r['name']}: centre {tuple(round(c, 2) for c in r['xy'])} is blocked or "
+                    f"near an obstacle; goal moved to {tuple(round(c, 2) for c in r['goal'])} "
+                    f"({r['clearance']:.2f} m clearance)")
         self.cmd_vel = self.node.create_publisher(TwistStamped, CMD_VEL, 10)
         self._image = None
-        self.node.create_subscription(Image, CAMERA, self._on_image, qos_profile_sensor_data)
+        self.node.create_subscription(Image, CAMERA, self._on_image, CAMERA_QOS)
         self._wait_for_tf()
 
     def _wait_for_tf(self, timeout=60.0):
@@ -125,19 +198,20 @@ class RosRobot:
     # -- moving -------------------------------------------------------------------------
 
     def drive_to_room(self, guid):
-        """navbim plan + Nav2 follow to the room centre. -> (ok, info)"""
+        """navbim plan + Nav2 follow to the room's goal (centre, or the nearest
+        free point if the centre is blocked). -> (ok, info)"""
         room = self.rooms.get(guid)
         if room is None:
             return False, {"error": f"space {guid} has no room node in the navbim map"}
-        self.log(f"  [sim] driving to {room['name']} {tuple(round(c, 2) for c in room['xy'])} ...")
+        self.log(f"  [sim] driving to {room['name']} {tuple(round(c, 2) for c in room['goal'])} ...")
         try:
-            ok, info = self.nav.go_to(*room["xy"])
+            ok, info = self.nav.go_to(*room["goal"])
         except KeyboardInterrupt:
             self.stop()
             raise
         self.log(f"  [sim] {'reached' if ok else 'FAILED to reach'} {room['name']}"
                  + (f": {info.get('path_length_m', 0):.1f} m path, {info.get('time_s', 0):.0f} s, "
-                    f"{info.get('error_to_goal_m', float('nan')):.2f} m from the centre" if 'end' in info else "")
+                    f"{info.get('error_to_goal_m', float('nan')):.2f} m from the goal" if 'end' in info else "")
                  + (f" ({info['error']})" if info.get("error") else ""))
         return ok, info
 

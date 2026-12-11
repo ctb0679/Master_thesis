@@ -13,15 +13,23 @@ Usage:
 
 Also starts sim/scripts/ground_truth_localization.py (map -> odom from Gazebo's
 true pose); localization:=none leaves it out.
+
+headless:=true starts only the Gazebo server (gz sim -s) itself, with the same
+GZ_SIM_RESOURCE_PATH and /clock bridge as clearpath_gz/gz_sim.launch.py. The
+apt clearpath_gz (2.9.4, DGX Spark 2026-12-09) has no headless option: it
+always starts the GUI, and without a display (or an OpenGL context) the GUI
+crashes and takes the server down. headless:=false still uses clearpath_gz.
 """
 import os
 
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
-from launch.actions import DeclareLaunchArgument, ExecuteProcess, IncludeLaunchDescription
-from launch.conditions import LaunchConfigurationEquals
+from launch.actions import (DeclareLaunchArgument, ExecuteProcess, IncludeLaunchDescription,
+                            SetEnvironmentVariable)
+from launch.conditions import IfCondition, LaunchConfigurationEquals, UnlessCondition
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import EnvironmentVariable, LaunchConfiguration
+from launch_ros.actions import Node
 
 WORLD_NAME = 'idac'
 SIM_DIR = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
@@ -47,15 +55,34 @@ ARGUMENTS = [
 
 
 def generate_launch_description():
-    launch_dir = os.path.join(get_package_share_directory('clearpath_gz'), 'launch')
+    pkg_clearpath_gz = get_package_share_directory('clearpath_gz')
+    launch_dir = os.path.join(pkg_clearpath_gz, 'launch')
+    headless = LaunchConfiguration('headless')
 
+    # GUI: clearpath_gz's launch (GUI config with the robot's teleop topic)
     gz_sim = IncludeLaunchDescription(
-        PythonLaunchDescriptionSource(os.path.join(launch_dir, 'gz_sim.launch.py')),
+        condition=UnlessCondition(headless),
+        launch_description_source=PythonLaunchDescriptionSource(
+            os.path.join(launch_dir, 'gz_sim.launch.py')),
         launch_arguments=[
             ('world', WORLD_FILE),
-            ('headless', LaunchConfiguration('headless')),
             ('setup_path', LaunchConfiguration('setup_path')),
         ])
+
+    # Headless: what clearpath_gz/gz_sim.launch.py does, but server only (-s)
+    packages_paths = [os.path.join(p, 'share')
+                      for p in os.environ.get('AMENT_PREFIX_PATH', '').split(':') if p]
+    gz_resource_path = SetEnvironmentVariable(
+        condition=IfCondition(headless), name='GZ_SIM_RESOURCE_PATH',
+        value=':'.join([os.path.join(pkg_clearpath_gz, 'worlds'),
+                        os.path.join(pkg_clearpath_gz, 'meshes'), *packages_paths]))
+    gz_server = ExecuteProcess(
+        condition=IfCondition(headless), name='gazebo',
+        cmd=['gz', 'sim', '-s', '-r', '-v', '4', f'{WORLD_FILE}.sdf'], output='screen')
+    clock_bridge = Node(
+        condition=IfCondition(headless), package='ros_gz_bridge', executable='parameter_bridge',
+        name='clock_bridge', output='screen',
+        arguments=['/clock@rosgraph_msgs/msg/Clock[gz.msgs.Clock'])
 
     robot_spawn = IncludeLaunchDescription(
         PythonLaunchDescriptionSource(os.path.join(launch_dir, 'robot_spawn.launch.py')),
@@ -84,6 +111,9 @@ def generate_launch_description():
 
     ld = LaunchDescription(ARGUMENTS)
     ld.add_action(gz_sim)
+    ld.add_action(gz_resource_path)
+    ld.add_action(gz_server)
+    ld.add_action(clock_bridge)
     ld.add_action(robot_spawn)
     ld.add_action(ground_truth_localization)
     return ld
