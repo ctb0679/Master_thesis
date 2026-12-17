@@ -69,5 +69,13 @@
         </visual>
       </link>
     </model>
+    
+    <!-- Search targets (not in the BIM) -->
+    <include>
+      <name>fire_extinguisher_1</name>
+      <uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Fire Extinguisher</uri>
+      <pose>31.778200 18.386400 0.174206 0 0 0</pose>
+      <static>true</static>
+    </include>
   </world>
 </sdf>
