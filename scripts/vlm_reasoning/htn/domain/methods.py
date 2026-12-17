@@ -68,19 +68,18 @@ def distance_function(state):
 def visit_order(state, candidates, distance=None, algorithm=DEFAULT_ALGORITHM):
     """Order the candidates ({"room": guid, ...} dicts) from the robot's
     space with search_planners.order_rooms: Held-Karp (default, shortest
-    tour) or BLR (algorithm="blr", uses the room areas), both with
-    distance_function(state) unless a distance is given."""
+    tour), BLR (algorithm="blr", uses the room areas) or RRF
+    (algorithm="rrf", uses settings rrf_k), all with distance_function(state)
+    unless a distance is given."""
     centroids = {g: s["centroid"] for g, s in state.spaces.items()}
     areas = {g: s.get("area_m2") for g, s in state.spaces.items()} if algorithm == "blr" else None
     return order_rooms(candidates, centroids, state.robot["space"], algorithm,
-                       distance=distance or distance_function(state), areas=areas)
+                       distance=distance or distance_function(state), areas=areas,
+                       rrf_k=state.settings.get("rrf_k"))
 
 
-def select_rooms(state):
-    """Rooms to search next, in visit order. The posterior of the eligible
-    rooms is renormalised to sum to 1 (the distribution given that the target
-    was not in the rooms already searched); select_candidates then takes the
-    most likely rooms up to prob_mass, skipping any below min_prob."""
+def _semantic_candidates(state):
+    """The candidate list of select_rooms (see there), most probable first."""
     eligible, _ = eligible_spaces(state)
     posterior = state.belief.get("posterior") or {}
     mass = sum(posterior.get(g, 0.0) for g in eligible)
@@ -88,7 +87,15 @@ def select_rooms(state):
         return []
     ranked = sorted(({"room": g, "probability": posterior.get(g, 0.0) / mass} for g in eligible),
                     key=lambda r: (-r["probability"], r["room"]))
-    chosen = select_candidates(ranked, state.settings["prob_mass"], state.settings["min_prob"])
+    return select_candidates(ranked, state.settings["prob_mass"], state.settings["min_prob"])
+
+
+def select_rooms(state):
+    """Rooms to search next, in visit order. The posterior of the eligible
+    rooms is renormalised to sum to 1 (the distribution given that the target
+    was not in the rooms already searched); select_candidates then takes the
+    most likely rooms up to prob_mass, skipping any below min_prob."""
+    chosen = _semantic_candidates(state)
     algorithm = state.settings.get("search_algorithm", DEFAULT_ALGORITHM)   # --search_algorithm
     return [c["room"] for c in visit_order(state, chosen, algorithm=algorithm)] if chosen else []
 
@@ -96,6 +103,28 @@ def select_rooms(state):
 def _recorded_eligible(state):
     eligible, _ = eligible_spaces(state)
     return [r for r in state.task.get("recorded", []) if r in eligible]
+
+
+def _recorded_candidates(state):
+    recorded = _recorded_eligible(state)
+    return [{"room": r, "probability": 1.0 / len(recorded)} for r in recorded]
+
+
+def ordering_details(state, method_name):
+    """For the run log: the full visit_order output (probabilities, distances
+    and the algorithm's own scores, e.g. the RRF per-step tables) that the
+    method `method_name` used to order its rooms in this state; None for
+    methods that do not order rooms. The ordering is deterministic, so this
+    reproduces what the planner just used."""
+    if method_name == "m_search_semantic":
+        candidates = _semantic_candidates(state)
+    elif method_name == "m_search_recorded":
+        candidates = _recorded_candidates(state)
+    else:
+        return None
+    algorithm = state.settings.get("search_algorithm", DEFAULT_ALGORITHM)
+    return {"algorithm": algorithm, "from": state.robot["space"],
+            "order": visit_order(state, candidates, algorithm=algorithm) if candidates else []}
 
 
 # --- method preconditions -----------------------------------------------------
@@ -168,11 +197,11 @@ def search_restricted(state, target, mode):
 def search_recorded(state, target, mode):
     # Rooms where the IFC records the target are searched before any ranking,
     # so they have no model probabilities. They count as equally likely
-    # (1/n each): Held-Karp ignores it, BLR then orders by 1 / (d * sqrt(A)).
-    recorded = _recorded_eligible(state)
-    candidates = [{"room": r, "probability": 1.0 / len(recorded)} for r in recorded]
+    # (1/n each): Held-Karp ignores it, BLR then orders by 1 / (d * sqrt(A)),
+    # RRF by distance only (all share probability rank 1).
+    candidates = _recorded_candidates(state)
     algorithm = state.settings.get("search_algorithm", DEFAULT_ALGORITHM)
-    rooms = [c["room"] for c in visit_order(state, candidates, algorithm=algorithm)] if recorded else []
+    rooms = [c["room"] for c in visit_order(state, candidates, algorithm=algorithm)] if candidates else []
     return _search(rooms, target)
 
 

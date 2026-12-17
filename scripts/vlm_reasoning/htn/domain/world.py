@@ -17,7 +17,7 @@ from rank_candidates import room_keys
 from .building import OUTSIDE, Door, Space, edge
 
 DEFAULT_SETTINGS = {"prob_mass": 0.9, "min_prob": 0.01, "max_visits_per_room": 1, "distance": "door_graph",
-                    "search_algorithm": "held_karp"}
+                    "search_algorithm": "held_karp", "rrf_k": 60}
 
 
 class WorldError(RuntimeError):

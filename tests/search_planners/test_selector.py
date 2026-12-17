@@ -15,7 +15,7 @@ AREAS = {"A": 10.0, "B": 20.0, "C": 5.0}
 
 
 def test_default_is_held_karp():
-    assert DEFAULT_ALGORITHM == "held_karp" and ALGORITHMS == ("held_karp", "blr")
+    assert DEFAULT_ALGORITHM == "held_karp" and ALGORITHMS == ("held_karp", "blr", "rrf")
     assert order_rooms(CANDS, CENT, "S") == optimal_visit_order(CANDS, CENT, "S")
     assert order_rooms(CANDS, CENT, "S", "held_karp") == optimal_visit_order(CANDS, CENT, "S")
 
@@ -26,7 +26,7 @@ def test_held_karp_needs_no_areas():
 
 
 def test_invalid_name_is_a_clear_error():
-    with pytest.raises(ValueError, match="unknown search algorithm 'nearest'; choose one of held_karp, blr"):
+    with pytest.raises(ValueError, match="unknown search algorithm 'nearest'; choose one of held_karp, blr, rrf"):
         order_rooms(CANDS, CENT, "S", "nearest")
     with pytest.raises(ValueError):
         check_algorithm("Held_Karp")
@@ -77,3 +77,29 @@ def test_example_where_the_two_algorithms_differ():
     blr = [c["room"] for c in order_rooms(cands, CENT, "S", "blr", distance=dist, areas=areas)]
     assert hk == ["B", "C", "A"]          # 4 + 3 + 5 = 12 m, the shortest tour
     assert blr == ["A", "C", "B"]         # A: 0.6/(10*3)=0.020 > B: 0.25/(4*5)=0.0125 > C: 0.15/(6*4)=0.00625
+
+
+def test_rrf_gets_the_same_candidates_and_distance_and_k(monkeypatch):
+    seen = {}
+
+    def spy(candidates, centroid_lookup, start_room, distance=None, k=None):
+        seen["rrf"] = (candidates, centroid_lookup, start_room, distance, k)
+        return []
+
+    monkeypatch.setattr(selector, "rrf_visit_order", spy)
+
+    def dist(a, b):
+        return 1.0
+
+    order_rooms(CANDS, CENT, "S", "rrf", distance=dist, areas=AREAS)
+    assert seen["rrf"] == (CANDS, CENT, "S", dist, 60)              # default k = 60
+    order_rooms(CANDS, CENT, "S", "rrf", distance=dist, rrf_k=5)
+    assert seen["rrf"][4] == 5
+
+
+def test_rrf_needs_no_areas_and_keeps_candidates():
+    before = [dict(c) for c in CANDS]
+    out = order_rooms(CANDS, CENT, "S", "rrf", areas=None)
+    assert CANDS == before
+    assert sorted(c["room"] for c in out) == ["A", "B", "C"]
+    assert all("rrf_score" in c and "rrf_step" in c for c in out)

@@ -8,7 +8,7 @@ import math
 from dataclasses import asdict, dataclass, field
 
 from htn.domain.building import DoorGraph
-from htn.domain.methods import distance_function, eligible_spaces, reachability
+from htn.domain.methods import distance_function, eligible_spaces, ordering_details, reachability
 
 
 class ExecutionError(RuntimeError):
@@ -119,6 +119,10 @@ class PlanExecutor:
                 break
 
             self._print_plan(n, top.method_name, result.plan)
+            ordering = ordering_details(self.state, top.method_name)
+            if ordering is not None:
+                record["ordering"] = ordering
+                self._print_rrf(n, ordering)
             executed, observation, pos, travelled = self._execute(result.plan, pos)
             summary.travelled_m = round(summary.travelled_m + travelled, 2)
             record.update(executed=executed, observation=observation.to_dict() if observation else None,
@@ -273,6 +277,18 @@ class PlanExecutor:
                                          "metres": None if metres is None else round(metres, 2)})
             summary.walking_m = round(summary.walking_m + (metres or 0.0), 2)
         return b
+
+    def _print_rrf(self, n, ordering):
+        """One line for the room RRF selected (the full table of every room
+        is in iter_<n>.json under ordering)."""
+        if ordering["algorithm"] != "rrf" or not ordering["order"]:
+            return
+        step = ordering["order"][0]["rrf_step"]
+        best = step["scores"][0]
+        self.log(f"  [rrf k={step['k']:g}] {self.label(best['room'])}: p={best['probability']:.3f} "
+                 f"(rank {best['probability_rank']}), d={best['distance_m']:.1f} m "
+                 f"(rank {best['distance_rank']}) -> score {best['rrf_score']:.4f}; "
+                 f"{len(step['scores'])} room(s) scored, table in iter_{n:02d}.json")
 
     def _print_plan(self, n, method, plan):
         rooms = [a.args["space"] for a in plan.actions if a.action == "capture_rgb"]

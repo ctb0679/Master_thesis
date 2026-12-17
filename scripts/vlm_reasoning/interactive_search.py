@@ -58,6 +58,7 @@ Usage:
 import argparse
 import base64
 import json
+import math
 import sys
 import traceback
 from pathlib import Path
@@ -72,7 +73,7 @@ from rank_candidates import (
 )
 from building_query import BuildingQueryEngine, find_full_json
 from htn.cli import HTNSearch, add_htn_args, check_htn_args
-from search_planners import ALGORITHMS, DEFAULT_ALGORITHM, order_rooms
+from search_planners import ALGORITHMS, DEFAULT_ALGORITHM, DEFAULT_RRF_K, order_rooms
 from search_planners.blr import invalid_areas
 from search_planners.common import euclidean
 from htn.domain.walking import default_table_path, table_distance, table_problem
@@ -155,7 +156,7 @@ class SearchSession:
 
     def __init__(self, cleaned_json_path, start_room, prob_mass, min_prob, softmax_temp, model, host,
                  ollama_options=None, full_json_path=None, search_algorithm=DEFAULT_ALGORITHM,
-                 detector_model=None):
+                 detector_model=None, rrf_k=DEFAULT_RRF_K):
         self.building = load_building(cleaned_json_path)
         # Don't assume a room name like "Reception" exists — that's true only
         # for the synthetic office model. Fall back to the first room in this
@@ -172,6 +173,7 @@ class SearchSession:
         self.centroid_lookup = get_centroid_lookup(self.building)
         # room ordering for the ranked rooms (--search_algorithm); BLR also needs the areas
         self.search_algorithm = search_algorithm
+        self.rrf_k = rrf_k            # RRF constant k (--rrf_k), used by --search_algorithm rrf only
         self.areas = {s["name"]: s.get("area_m2") for s in self.building["spaces"]}
         # distance(a, b) for ordering; None = straight lines between centroids
         # (the default). main() sets navbim walking distances with --distance navbim.
@@ -228,7 +230,7 @@ class SearchSession:
 
         candidates = select_candidates(rankings, self.prob_mass, self.min_prob)
         plan = order_rooms(candidates, self.centroid_lookup, self.start_room, self.search_algorithm,
-                           distance=self.distance, areas=self.areas) if candidates else []
+                           distance=self.distance, areas=self.areas, rrf_k=self.rrf_k) if candidates else []
         return rankings, plan
 
     def plan_known_rooms(self, rooms, note):
@@ -238,7 +240,7 @@ class SearchSession:
         Held-Karp ignores it, BLR then orders by 1 / (d * sqrt(A))."""
         entries = [{"room": r, "likelihood": 1.0, "probability": 1.0, "reasoning": note} for r in rooms]
         return order_rooms(entries, self.centroid_lookup, self.start_room, self.search_algorithm,
-                           distance=self.distance, areas=self.areas)
+                           distance=self.distance, areas=self.areas, rrf_k=self.rrf_k)
 
     # --- stage (c): walk the plan -------------------------------------------
 
@@ -249,8 +251,11 @@ class SearchSession:
     def _print_plan(self, plan, title):
         print(f"\n=== {title} (start = {self._label(self.start_room)}) ===")
         for i, stop in enumerate(plan, 1):
+            rrf = (f"  rrf: p-rank {stop['rrf_probability_rank']}, d-rank {stop['rrf_distance_rank']}, "
+                   f"score {stop['rrf_score']:.4f} (k={stop['rrf_k']:g}, {len(stop['rrf_step']['scores'])} "
+                   f"room(s) ranked)" if "rrf_step" in stop else "")
             print(f"  {i}. {self._label(stop['room']):28s} p={stop['probability']:.3f}  "
-                  f"+{stop['distance_from_previous_m']}m")
+                  f"+{stop['distance_from_previous_m']}m{rrf}")
 
     def walk(self, plan, task_description, detect=True):
         """Visit each stop in order. With detect=True, prompt for an image
@@ -441,20 +446,28 @@ def main():
         "--search_algorithm", choices=ALGORITHMS, default=DEFAULT_ALGORITHM,
         help="How the chosen rooms are ordered (default held_karp): held_karp = shortest tour, "
              "blr = BestLocalRatio, P / (d * sqrt(A)) (Izquierdo-Cordova et al., RoboCup 2016), "
-             "needs room areas. Rooms recorded in the IFC are still searched first; with blr "
-             "they count as equally likely.",
+             "needs room areas, rrf = Reciprocal Rank Fusion of the probability and distance ranks, "
+             "sum of 1 / (k + rank) (Cormack et al., SIGIR 2009; k from --rrf_k). Rooms recorded in "
+             "the IFC are still searched first; with blr and rrf they count as equally likely.",
+    )
+    parser.add_argument(
+        "--rrf_k", type=float, default=DEFAULT_RRF_K,
+        help=f"RRF constant k for --search_algorithm rrf (default {DEFAULT_RRF_K}, as in Cormack et al. "
+             "2009); a finite number >= 0. Ignored by the other algorithms.",
     )
     add_ollama_args(parser)
     add_htn_args(parser)
     args = parser.parse_args()
     check_htn_args(parser, args)
+    if not (math.isfinite(args.rrf_k) and args.rrf_k >= 0):
+        parser.error(f"--rrf_k must be a finite number >= 0, got {args.rrf_k}")
     args.full_json = args.full_json or find_full_json(args.cleaned_json)
 
     session = SearchSession(args.cleaned_json, args.start_room, args.prob_mass,
                             args.min_prob, args.softmax_temp, args.model, args.ollama_host,
                             build_ollama_options(args.llm_temperature, args.seed),
                             full_json_path=args.full_json, search_algorithm=args.search_algorithm,
-                            detector_model=args.detector_model)
+                            detector_model=args.detector_model, rrf_k=args.rrf_k)
     if args.no_htn and args.search_algorithm == "blr":
         bad = invalid_areas(list(session.areas), session.areas)
         if bad:
@@ -475,6 +488,10 @@ def main():
                 session.distance = table_distance(
                     table, guid_of, lambda a, b: euclidean(lookup[a], lookup[b]))
                 print(f"NOTE: visit order uses navbim walking distances from {table}.", file=sys.stderr)
+        if args.search_algorithm == "rrf" and (args.prob_mass < 1.0 or args.min_prob > 0.0):
+            print(f"NOTE: RRF ranks only the rooms selected by --prob_mass {args.prob_mass:g} / --min_prob "
+                  f"{args.min_prob:g}; use --prob_mass 1 --min_prob 0 to rank all rooms (same flags for every "
+                  "algorithm you compare).", file=sys.stderr)
         print(f"NOTE: rooms are ordered with {args.search_algorithm}"
               + ("" if session.distance else " over straight lines") + ".", file=sys.stderr)
     if not args.no_htn:

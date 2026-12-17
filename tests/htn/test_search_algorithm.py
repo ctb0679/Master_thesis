@@ -15,6 +15,7 @@ from htn.execution import BeliefModel, NullLogger, PlanExecutor, SimulatedNaviga
 from rank_candidates import load_building, select_candidates
 from search_planners.blr import blr_visit_order
 from search_planners.held_karp import optimal_visit_order
+from search_planners.rrf import rrf_visit_order
 
 FIND = CompoundTask("find_object", ("first aid kit", "single"))
 
@@ -184,3 +185,150 @@ def test_cli_blr_without_areas_is_refused_held_karp_is_not(tmp_path):
     HTNSearch.from_args(htn_args("held_karp", llm, full), fake_session(llm))
     with pytest.raises(RuntimeError, match="needs a positive floor area"):
         HTNSearch.from_args(htn_args("blr", llm, full), fake_session(llm))
+
+
+# --- RRF (search_planners.rrf) in the HTN -------------------------------------------
+
+def run_logged(algorithm, found_in=(), rrf_k=None):
+    """run() with a logger that keeps the iteration records."""
+    state, keys = idac_with()
+    search_task(state)
+    state.settings["search_algorithm"] = algorithm
+    if rrf_k is not None:
+        state.settings["rrf_k"] = rrf_k
+    p = prior(state, keys)
+    records = {}
+
+    class Keep(NullLogger):
+        def log_iteration(self, n, record):
+            records[n] = record
+
+    ex = PlanExecutor(HTNPlanner(*build_domain()), state, BeliefModel(),
+                      StubBackend(found_in=[keys[k] for k in found_in]), SimulatedNavigation(),
+                      lambda text: [{"space": g, "probability": v, "likelihood": v, "reasoning": ""}
+                                    for g, v in p.items()],
+                      Keep(), miss_rate=0.2, log=lambda *a: None)
+    return ex.run(FIND), records, keys
+
+
+@pytest.mark.parametrize("distance", ["door_graph", "euclidean"])
+def test_rrf_orders_the_same_candidates_with_the_same_distance(distance):
+    state, keys = idac_with()
+    state.settings["distance"] = distance
+    with_belief(state, keys, "rrf")
+    cands = candidates(state)
+    centroids = {g: s["centroid"] for g, s in state.spaces.items()}
+    exp = rrf_visit_order(cands, centroids, state.robot["space"], distance_function(state), k=60)
+    rrf_rooms = select_rooms(state)
+    assert rrf_rooms == [c["room"] for c in exp]
+    assert sorted(rrf_rooms) == sorted(c["room"] for c in cands)
+    state.settings["rrf_k"] = 1
+    exp1 = rrf_visit_order(cands, centroids, state.robot["space"], distance_function(state), k=1)
+    assert select_rooms(state) == [c["room"] for c in exp1]       # settings rrf_k reaches the module
+
+
+def test_rrf_recorded_rooms_are_ordered_by_distance(planner):
+    state, keys = idac_with()
+    recorded = [keys[k] for k in ("10", "2", "14")]
+    search_task(state, recorded=recorded)
+    with_belief(state, keys, "rrf")
+    result = planner.plan(state, [FIND])
+    assert result.tree.children[0].method_name == "m_search_recorded"
+    searched = [a.args["space"] for a in result.plan.actions if a.action == "capture_rgb"]
+    centroids = {g: s["centroid"] for g, s in state.spaces.items()}
+    exp = rrf_visit_order([{"room": r, "probability": 1 / 3} for r in recorded], centroids,
+                          state.robot["space"], distance_function(state), k=60)
+    assert searched == [c["room"] for c in exp]
+    assert all(row["probability_rank"] == 1 for row in exp[0]["rrf_step"]["scores"])
+
+
+def test_rrf_replans_from_the_robot_and_logs_every_step():
+    """Each iteration logs the RRF table computed from the robot's room at that
+    time, over the rooms not yet searched; the first room of that table is the
+    room searched in that iteration."""
+    summary, records, _ = run_logged("rrf")
+    assert summary.outcome in ("not_found", "not_found_reachable_exhausted")
+    searched = []
+    for n in sorted(records):
+        rec = records[n]
+        if "ordering" not in rec:
+            continue
+        o = rec["ordering"]
+        assert o["algorithm"] == "rrf"
+        step = o["order"][0]["rrf_step"]
+        assert step["from"] == rec["state"]["robot"]["space"] == o["from"]     # robot's current room
+        assert step["step"] == 1 and step["k"] == 60
+        scored = [r["room"] for r in step["scores"]]
+        assert not set(scored) & set(searched)                  # searched rooms are excluded
+        for row in step["scores"]:
+            assert row["rrf_score"] == pytest.approx(1 / (60 + row["probability_rank"])
+                                                      + 1 / (60 + row["distance_rank"]))
+            assert row["distance_m"] is not None and row["probability"] is not None
+        assert rec["observation"]["space"] == step["selected"] == scored[0]
+        searched.append(step["selected"])
+    assert searched == summary.visit_order and len(searched) >= 2
+
+
+def test_rrf_stops_when_found():
+    summary, records, keys = run_logged("rrf", found_in=["2"])
+    assert summary.outcome == "found" and summary.found == [keys["2"]]
+    assert summary.visit_order[-1] == keys["2"]
+
+
+def test_other_algorithms_also_log_their_ordering():
+    for alg in ("held_karp", "blr"):
+        _, records, _ = run_logged(alg)
+        logged = [r["ordering"] for r in records.values() if "ordering" in r]
+        assert logged and all(o["algorithm"] == alg and o["order"] for o in logged)
+        assert all("rrf_step" not in e for o in logged for e in o["order"])
+
+
+def test_cli_puts_rrf_and_k_in_the_settings():
+    from htn.cli import HTNSearch
+    a = htn_args("rrf", IDAC_LLM, IDAC_FULL)
+    a.rrf_k = 10.0
+    h = HTNSearch.from_args(a, fake_session(IDAC_LLM))
+    assert h.world.settings["search_algorithm"] == "rrf" and h.world.settings["rrf_k"] == 10.0
+    h = HTNSearch.from_args(htn_args("rrf", IDAC_LLM, IDAC_FULL), fake_session(IDAC_LLM))
+    assert h.world.settings["rrf_k"] == 60                              # default without --rrf_k
+
+
+def test_cli_rrf_needs_no_areas(tmp_path):
+    from htn.cli import HTNSearch
+    llm, full = write_building(tmp_path, {"A": (0, 0), "B": (4, 0)}, [("d1", "A", "B", (2, 0), 1.0)])
+    HTNSearch.from_args(htn_args("rrf", llm, full), fake_session(llm))
+
+
+def test_cli_rrf_notes_the_room_filters(capsys):
+    from htn.cli import HTNSearch
+    HTNSearch.from_args(htn_args("rrf", IDAC_LLM, IDAC_FULL), fake_session(IDAC_LLM))
+    assert "--prob_mass 1 --min_prob 0 --residual_mass 0" in capsys.readouterr().err
+    a = htn_args("rrf", IDAC_LLM, IDAC_FULL)
+    a.prob_mass, a.min_prob, a.residual_mass = 1.0, 0.0, 0.0
+    HTNSearch.from_args(a, fake_session(IDAC_LLM))
+    assert "RRF ranks only" not in capsys.readouterr().err
+
+
+def test_rrf_with_all_rooms_searches_every_reachable_room():
+    """--prob_mass 1 --min_prob 0 --residual_mass 0: RRF ranks every remaining
+    room and the run ends only when no reachable room is left."""
+    state, keys = idac_with()
+    search_task(state)
+    state.settings.update(search_algorithm="rrf", prob_mass=1.0, min_prob=0.0)
+    p = prior(state, keys)
+    records = {}
+
+    class Keep(NullLogger):
+        def log_iteration(self, n, record):
+            records[n] = record
+
+    ex = PlanExecutor(HTNPlanner(*build_domain()), state, BeliefModel(), StubBackend(found_in=[]),
+                      SimulatedNavigation(),
+                      lambda text: [{"space": g, "probability": v, "likelihood": v, "reasoning": ""}
+                                    for g, v in p.items()],
+                      Keep(), miss_rate=0.2, residual_mass=0.0, log=lambda *a: None)
+    summary = ex.run(FIND)
+    reachable, _ = eligible_spaces(idac_with()[0])
+    assert sorted(summary.visit_order) == sorted(reachable)
+    first = next(r for r in records.values() if "ordering" in r)
+    assert len(first["ordering"]["order"][0]["rrf_step"]["scores"]) == len(reachable)

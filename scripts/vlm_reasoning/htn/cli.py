@@ -5,7 +5,7 @@ import sys
 from pathlib import Path
 
 from rank_candidates import call_ollama, softmax_probabilities, validate_rankings
-from search_planners import DEFAULT_ALGORITHM
+from search_planners import DEFAULT_ALGORITHM, DEFAULT_RRF_K
 from search_planners.blr import invalid_areas
 
 from .core import CompoundTask, HTNPlanner
@@ -97,7 +97,8 @@ class HTNSearch:
         settings = {"prob_mass": args.prob_mass, "min_prob": args.min_prob,
                     "max_visits_per_room": args.max_visits_per_room, "distance": args.distance,
                     "distance_table": str(table) if table else None,
-                    "search_algorithm": getattr(args, "search_algorithm", DEFAULT_ALGORITHM)}
+                    "search_algorithm": getattr(args, "search_algorithm", DEFAULT_ALGORITHM),
+                    "rrf_k": getattr(args, "rrf_k", DEFAULT_RRF_K)}
         self.world, report = load_world(llm_json, full_json, self.robot, door_states,
                                         start, settings)
         for line in report:
@@ -117,7 +118,15 @@ class HTNSearch:
                 raise RuntimeError("--search_algorithm blr needs a positive floor area (area_m2) for every room; "
                                    + "; ".join(f"{self.world.spaces[g]['name']}: {why}" for g, why in bad.items())
                                    + ". Use --search_algorithm held_karp or re-extract the IFC.")
-        note(f"NOTE: rooms are ordered with {settings['search_algorithm']}.")
+        note(f"NOTE: rooms are ordered with {settings['search_algorithm']}"
+             + (f" (k = {settings['rrf_k']:g})" if settings["search_algorithm"] == "rrf" else "") + ".")
+        if settings["search_algorithm"] == "rrf":
+            residual = args.residual_mass if args.residual_mass is not None else 1.0 - args.prob_mass
+            if args.prob_mass < 1.0 or args.min_prob > 0.0 or residual > 0.0:
+                note(f"NOTE: RRF ranks only the rooms selected by --prob_mass {args.prob_mass:g} / --min_prob "
+                     f"{args.min_prob:g} and stops when the unsearched rooms hold < {residual:g} (--residual_mass). "
+                     "To rank all remaining rooms until found or all searched, run with --prob_mass 1 "
+                     "--min_prob 0 --residual_mass 0 (use the same flags for every algorithm you compare).")
         self.planner = HTNPlanner(*build_domain())
         if self.sim:
             from .execution.ros_backends import GazeboCameraBackend, RosNavigation
