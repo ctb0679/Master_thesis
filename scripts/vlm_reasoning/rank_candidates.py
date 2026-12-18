@@ -16,7 +16,7 @@ import urllib.error
 from search_planners.common import euclidean  # noqa: F401
 from search_planners.held_karp import _greedy_nearest_neighbor, optimal_visit_order  # noqa: F401
 
-DEFAULT_MODEL = "qwen3.5:9b"
+DEFAULT_MODEL = "qwen3.6:27b"
 DEFAULT_DETECTOR_MODEL = "qwen3.6:27b"   # vision check in interactive_search.py (--detector_model)
 DEFAULT_OLLAMA_HOST = "http://localhost:11434"
 MAX_RETRIES = 4
@@ -63,7 +63,12 @@ def add_ollama_args(parser):
         help=f"Sampling seed for every Ollama call (default {DEFAULT_SEED}).",
     )
 
-SYSTEM_PROMPT = """You are a spatial reasoning module for an indoor search robot. \
+# Ranking prompt versions. The version in use is logged in every run's
+# summary.json (settings.ranking_prompt_version), so results made with
+# different prompts stay distinguishable.
+#   1: likelihood before reasoning, no definition of the scale (until 2026-12-18).
+#   2: reasoning before likelihood, anchored scale (0.9 / 0.5 / 0.1 / 0.0).
+SYSTEM_PROMPT_V1 = """You are a spatial reasoning module for an indoor search robot. \
 You will be given a JSON list of rooms in a building — each with a "room" \
 field (the exact identifier), its function, and the equipment inside it — \
 and a search task. For EVERY room in the list, assign a likelihood score \
@@ -80,6 +85,37 @@ Respond with ONLY a JSON object in this exact shape, no other text, no \
 markdown fences:
 {"rankings": [{"room": "<room field copied exactly>", "likelihood": <float 0.0-1.0>, "reasoning": "<one short sentence>"}]}
 """
+
+SYSTEM_PROMPT = """You are a spatial reasoning module for an indoor search robot. \
+You will be given a JSON list of rooms in a building — each with a "room" \
+field (the exact identifier), its function, and the equipment inside it — \
+and a search task. For EVERY room in the list, judge how likely it is that \
+the target of the task would be found in that room, based on the room's \
+function and equipment — not just the room name. Do not omit any room.
+
+For each room, FIRST write one short sentence of reasoning, THEN give a \
+likelihood score from 0.0 to 1.0 that follows from that reasoning. Use this \
+scale:
+- 0.9: rooms of this kind almost always contain the target, or the room's \
+equipment makes the target nearly certain to be there.
+- 0.5: plausible; rooms of this kind often contain the target, but many do not.
+- 0.1: unlikely; the target would only be there by exception.
+- 0.0: practically impossible.
+Use values between these anchors (for example 0.3 or 0.7) when a room falls \
+between them. Compare the rooms with each other: a room where the target is \
+more likely must get a higher score than one where it is less likely; rooms \
+that are equally likely get the same score.
+
+CRITICAL: the "room" value in your response must be copied EXACTLY, \
+character-for-character, from the "room" field you were given — not the \
+function, not a paraphrase, not the function appended to the name.
+
+Respond with ONLY a JSON object in this exact shape, no other text, no \
+markdown fences, with the keys in this order:
+{"rankings": [{"room": "<room field copied exactly>", "reasoning": "<one short sentence>", "likelihood": <float 0.0-1.0>}]}
+"""
+RANKING_PROMPTS = {1: SYSTEM_PROMPT_V1, 2: SYSTEM_PROMPT}
+RANKING_PROMPT_VERSION = 2
 
 
 def load_building(path):
@@ -351,7 +387,8 @@ def chat_json(host, model, system_prompt, user_prompt, validate=None, options=No
                    f"(last error: {last_error})")
 
 
-def _rank_once(host, model, task_description, rooms, extra_context, options):
+def _rank_once(host, model, task_description, rooms, extra_context, options,
+               system_prompt=None):
     user_prompt = f"Task: {task_description}\n\nRooms:\n{json.dumps(rooms)}"
     if extra_context:
         user_prompt = f"{extra_context}\n\n{user_prompt}"
@@ -365,24 +402,28 @@ def _rank_once(host, model, task_description, rooms, extra_context, options):
     options = dict(options or build_ollama_options())
     options["num_predict"] = max(options.get("num_predict", DEFAULT_NUM_PREDICT),
                                  TOKENS_PER_RANKED_ROOM * len(rooms) + 64)
-    return chat_json(host, model, SYSTEM_PROMPT, user_prompt, validate=_check,
+    return chat_json(host, model, system_prompt or SYSTEM_PROMPT, user_prompt, validate=_check,
                      options=options)["rankings"]
 
 
-def call_ollama(host, model, task_description, room_summaries, extra_context=None, options=None):
+def call_ollama(host, model, task_description, room_summaries, extra_context=None, options=None,
+                system_prompt=None):
     """Stage (a): ask the model for a raw 0.0-1.0 relevance score per room.
     `extra_context` is an optional sentence prepended to the task, e.g. to
     tell the model which rooms have already been searched and ruled out.
     Rooms the model skips are asked about once more on their own, instead of
-    silently scoring 0.0 (seen: IDAC room 3, 'Workspace', skipped once)."""
+    silently scoring 0.0 (seen: IDAC room 3, 'Workspace', skipped once).
+    `system_prompt` replaces SYSTEM_PROMPT, e.g. RANKING_PROMPTS[1] to
+    compare prompt versions offline; the pipeline leaves it None."""
     rooms = json.loads(room_summaries)
-    rankings = _rank_once(host, model, task_description, rooms, extra_context, options)
+    rankings = _rank_once(host, model, task_description, rooms, extra_context, options, system_prompt)
     got = {str(r.get("room", "")).strip().lower() for r in rankings if isinstance(r, dict)}
     missing = [r for r in rooms if str(r["room"]).strip().lower() not in got]
     if missing and len(missing) < len(rooms):
         print(f"NOTE: model skipped {len(missing)} room(s) "
               f"({', '.join(str(r['room']) for r in missing)}); asking for those again.", file=sys.stderr)
-        rankings = rankings + _rank_once(host, model, task_description, missing, extra_context, options)
+        rankings = rankings + _rank_once(host, model, task_description, missing, extra_context, options,
+                                         system_prompt)
     return rankings
 
 

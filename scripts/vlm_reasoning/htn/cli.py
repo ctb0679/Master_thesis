@@ -4,7 +4,7 @@ and the PlanExecutor (HTNSearch)."""
 import sys
 from pathlib import Path
 
-from rank_candidates import call_ollama, softmax_probabilities, validate_rankings
+from rank_candidates import RANKING_PROMPT_VERSION, call_ollama, softmax_probabilities, validate_rankings
 from search_planners import DEFAULT_ALGORITHM, DEFAULT_RRF_K
 from search_planners.blr import invalid_areas
 
@@ -226,6 +226,7 @@ class HTNSearch:
             "settings": {**state.settings, "miss_rate": args.miss_rate, "detect_threshold": args.detect_threshold,
                          "residual_mass": executor.residual_mass, "llm_temperature": args.llm_temperature,
                          "seed": args.seed, "model": args.model,
+                         "ranking_prompt_version": RANKING_PROMPT_VERSION,
                          "detector_model": getattr(args, "detector_model", None)},
             **summary.to_dict(),
             "found_labels": [executor.label(s) for s in summary.found],

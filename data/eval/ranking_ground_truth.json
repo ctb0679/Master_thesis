@@ -1,0 +1,12 @@
+{
+  "description": "Where each search target really is, for evaluate_ranking.py. true_rooms are room keys of the building (the IFC room names, e.g. \"5\" = Corridor). Add one entry per object you place in the simulation (sim/worlds/idac.sdf) or know the room of.",
+  "building": "data/cleaned_ifc/IDAC_Model_llm.json",
+  "objects": [
+    {
+      "id": "fire_extinguisher",
+      "task": "find the fire extinguisher",
+      "true_rooms": ["5"],
+      "source": "sim/worlds/idac.sdf, fire_extinguisher_1 at (31.78, 18.42), Corridor side of the Corridor/Office 5 wall"
+    }
+  ]
+}

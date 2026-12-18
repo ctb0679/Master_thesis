@@ -126,14 +126,13 @@ venv/                   Local virtual environment (not portable — see Setup)
 - **[Ollama](https://ollama.com)** running locally (`http://localhost:11434`
   by default), with at least:
   - a text/reasoning model for interpretation and ranking (`--model`,
-    default `qwen3.5:9b`)
+    default `qwen3.6:27b`)
   - a vision-capable model for the detection stage (`--detector_model`,
     default `qwen3.6:27b`)
 
   Pull whichever models you intend to use:
   ```bash
-  ollama pull qwen3.5:9b
-  ollama pull qwen3.6:27b
+  ollama pull qwen3.6:27b      # default for both --model and --detector_model
   ```
 - For the Gazebo simulation only (section 7): Ubuntu 24.04, ROS 2 Jazzy,
   Gazebo Harmonic, the Clearpath simulator, Nav2 and navbim.
@@ -286,7 +285,8 @@ move on without an image, or `bye` to end.
 takes more of the mass); `--min_prob` (alias `--threshold`) drops rooms whose
 own probability is negligible.
 
-`--model` (default `qwen3.5:9b`) interprets the input and ranks the rooms;
+`--model` (default `qwen3.6:27b` since 2026-12-18, before that `qwen3.5:9b`)
+interprets the input and ranks the rooms;
 `--detector_model` (default `qwen3.6:27b`) runs the visual detection. They are
 separate because `qwen3.5:9b`, told "Current location: Corridor", reported a
 fire extinguisher that was not in the image (3 of 3 runs, and none without the
