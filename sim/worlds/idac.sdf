@@ -231,7 +231,7 @@
     </model>
     <model name="coffee_machine">   <!-- mesh: meshes/coffee_maker (CC BY 4.0, see LICENSE.md there) -->
       <static>true</static>
-      <pose>34.88 27.45 0.90 0 0 3.14159</pose>
+      <pose>34.88 27.45 0.90 0 0 -1.5708</pose>
       <link name="link">
         <visual name="visual">
           <geometry><mesh><uri>meshes/coffee_maker/coffee_maker.obj</uri><scale>0.01 0.01 0.01</scale></mesh></geometry>
