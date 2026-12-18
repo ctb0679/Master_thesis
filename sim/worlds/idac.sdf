@@ -77,5 +77,196 @@
       <pose>31.78 18.415 0.174206 0 0 0</pose>
       <static>true</static>
     </include>
+
+    <!-- ===== Kitchen (not in the BIM) =====
+         In the Workspace alcove north of the Printer room: counter units along the
+         wall at y = 25.45 (x 30.2 - 35.0), facing north (+y); dining table in front.
+         Fuel models are cached in ~/.gz/fuel after the first start. -->
+    <include>
+      <name>kitchen_cabinet</name>
+      <uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/WhiteCabinet</uri>
+      <pose>30.65 25.70 0 0 0 3.14159</pose>
+      <static>true</static>
+    </include>
+    <model name="first_aid_kit">
+      <static>true</static>
+      <pose>30.65 25.62 1.08 0 0 0</pose>
+      <link name="link">
+        <visual name="case">
+          <pose>0 0 0.13 0 0 0</pose>
+          <geometry><box><size>0.36 0.12 0.26</size></box></geometry>
+          <material><ambient>0.0 0.55 0.25 1</ambient><diffuse>0.0 0.55 0.25 1</diffuse></material>
+        </visual>
+        <collision name="case_c">
+          <pose>0 0 0.13 0 0 0</pose>
+          <geometry><box><size>0.36 0.12 0.26</size></box></geometry>
+        </collision>
+        <visual name="cross_v">
+          <pose>0 0.062 0.13 0 0 0</pose>
+          <geometry><box><size>0.05 0.004 0.17</size></box></geometry>
+          <material><ambient>0.95 0.95 0.95 1</ambient><diffuse>0.95 0.95 0.95 1</diffuse></material>
+        </visual>
+        <collision name="cross_v_c">
+          <pose>0 0.062 0.13 0 0 0</pose>
+          <geometry><box><size>0.05 0.004 0.17</size></box></geometry>
+        </collision>
+        <visual name="cross_h">
+          <pose>0 0.062 0.13 0 0 0</pose>
+          <geometry><box><size>0.17 0.004 0.05</size></box></geometry>
+          <material><ambient>0.95 0.95 0.95 1</ambient><diffuse>0.95 0.95 0.95 1</diffuse></material>
+        </visual>
+        <collision name="cross_h_c">
+          <pose>0 0.062 0.13 0 0 0</pose>
+          <geometry><box><size>0.17 0.004 0.05</size></box></geometry>
+        </collision>
+      </link>
+    </model>
+    <include>
+      <name>kitchen_counter</name>
+      <uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/KitchenCountertop</uri>
+      <pose>32.30 25.84 0 0 0 1.5708</pose>
+      <static>true</static>
+    </include>
+    <model name="coffee_machine">   <!-- mesh: meshes/coffee_maker (CC BY 4.0, see LICENSE.md there) -->
+      <static>true</static>
+      <pose>31.70 25.82 0.76 0 0 0</pose>
+      <link name="link">
+        <visual name="visual">
+          <geometry><mesh><uri>meshes/coffee_maker/coffee_maker.obj</uri><scale>0.01 0.01 0.01</scale></mesh></geometry>
+        </visual>
+        <collision name="collision">
+          <pose>0 0 0.18 0 0 0</pose>
+          <geometry><box><size>0.21 0.28 0.36</size></box></geometry>
+        </collision>
+      </link>
+    </model>
+    <include>
+      <name>cup_counter_1</name>
+      <uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Plastic Cup</uri>
+      <pose>32.30 25.95 0.76 0 0 0</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>cup_counter_2</name>
+      <uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Plastic Cup</uri>
+      <pose>32.45 25.95 0.76 0 0 0</pose>
+      <static>true</static>
+    </include>
+    <model name="cup_shelf">
+      <static>true</static>
+      <pose>32.60 25.575 1.40 0 0 0</pose>
+      <link name="link">
+        <visual name="board">
+          <pose>0 0 0 0 0 0</pose>
+          <geometry><box><size>1.2 0.25 0.03</size></box></geometry>
+          <material><ambient>0.95 0.95 0.95 1</ambient><diffuse>0.95 0.95 0.95 1</diffuse></material>
+        </visual>
+        <collision name="board_c">
+          <pose>0 0 0 0 0 0</pose>
+          <geometry><box><size>1.2 0.25 0.03</size></box></geometry>
+        </collision>
+      </link>
+    </model>
+    <include>
+      <name>cup_shelf_1</name>
+      <uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Plastic Cup</uri>
+      <pose>32.15 25.58 1.415 0 0 0</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>cup_shelf_2</name>
+      <uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Plastic Cup</uri>
+      <pose>32.45 25.58 1.415 0 0 0</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>cup_shelf_3</name>
+      <uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Plastic Cup</uri>
+      <pose>32.75 25.58 1.415 0 0 0</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>cup_shelf_4</name>
+      <uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Plastic Cup</uri>
+      <pose>33.05 25.58 1.415 0 0 0</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>kitchen_sink</name>
+      <uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/KitchenSink</uri>
+      <pose>33.84 25.83 0 0 0 1.5708</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>refrigerator</name>
+      <uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Refrigerator</uri>
+      <pose>34.62 25.83 0 0 0 1.5708</pose>
+      <static>true</static>
+    </include>
+    <model name="dining_table">
+      <static>true</static>
+      <pose>33.60 27.45 0 0 0 0</pose>
+      <link name="link">
+        <visual name="top">
+          <pose>0 0 0.75 0 0 0</pose>
+          <geometry><box><size>1.6 0.9 0.04</size></box></geometry>
+          <material><ambient>0.55 0.38 0.22 1</ambient><diffuse>0.55 0.38 0.22 1</diffuse></material>
+        </visual>
+        <collision name="top_c">
+          <pose>0 0 0.75 0 0 0</pose>
+          <geometry><box><size>1.6 0.9 0.04</size></box></geometry>
+        </collision>
+        <visual name="leg0">
+          <pose>0.74 0.39 0.365 0 0 0</pose>
+          <geometry><box><size>0.05 0.05 0.73</size></box></geometry>
+          <material><ambient>0.55 0.38 0.22 1</ambient><diffuse>0.55 0.38 0.22 1</diffuse></material>
+        </visual>
+        <collision name="leg0_c">
+          <pose>0.74 0.39 0.365 0 0 0</pose>
+          <geometry><box><size>0.05 0.05 0.73</size></box></geometry>
+        </collision>
+        <visual name="leg1">
+          <pose>0.74 -0.39 0.365 0 0 0</pose>
+          <geometry><box><size>0.05 0.05 0.73</size></box></geometry>
+          <material><ambient>0.55 0.38 0.22 1</ambient><diffuse>0.55 0.38 0.22 1</diffuse></material>
+        </visual>
+        <collision name="leg1_c">
+          <pose>0.74 -0.39 0.365 0 0 0</pose>
+          <geometry><box><size>0.05 0.05 0.73</size></box></geometry>
+        </collision>
+        <visual name="leg2">
+          <pose>-0.74 0.39 0.365 0 0 0</pose>
+          <geometry><box><size>0.05 0.05 0.73</size></box></geometry>
+          <material><ambient>0.55 0.38 0.22 1</ambient><diffuse>0.55 0.38 0.22 1</diffuse></material>
+        </visual>
+        <collision name="leg2_c">
+          <pose>-0.74 0.39 0.365 0 0 0</pose>
+          <geometry><box><size>0.05 0.05 0.73</size></box></geometry>
+        </collision>
+        <visual name="leg3">
+          <pose>-0.74 -0.39 0.365 0 0 0</pose>
+          <geometry><box><size>0.05 0.05 0.73</size></box></geometry>
+          <material><ambient>0.55 0.38 0.22 1</ambient><diffuse>0.55 0.38 0.22 1</diffuse></material>
+        </visual>
+        <collision name="leg3_c">
+          <pose>-0.74 -0.39 0.365 0 0 0</pose>
+          <geometry><box><size>0.05 0.05 0.73</size></box></geometry>
+        </collision>
+      </link>
+    </model>
+    <include>
+      <name>dining_chair_1</name>
+      <uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Dining Chair</uri>
+      <pose>33.20 28.25 0 0 0 0</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>dining_chair_2</name>
+      <uri>https://fuel.gazebosim.org/1.0/OpenRobotics/models/Dining Chair</uri>
+      <pose>34.00 28.25 0 0 0 0</pose>
+      <static>true</static>
+    </include>
+    <!-- ===== end kitchen ===== -->
+
   </world>
 </sdf>
