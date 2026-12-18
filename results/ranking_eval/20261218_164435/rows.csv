@@ -1,0 +1,7 @@
+model,prompt,object,repeat,rank_true,p_true,score_true,top_room,in_default,walk_direct,walk_held_karp,walk_blr,walk_rrf,error
+qwen3.6:27b,1,fire_extinguisher,0,1,0.4972,0.8,5 (Corridor),True,11.6,61.52,11.6,16.76,
+qwen3.6:27b,2,fire_extinguisher,0,1,0.6316,0.9,5 (Corridor),True,11.6,61.52,11.6,14.37,
+qwen3.6:35b,1,fire_extinguisher,0,1,0.5635,0.9,5 (Corridor),True,11.6,61.52,12.25,27.4,
+qwen3.6:35b,2,fire_extinguisher,0,1,0.5137,0.9,5 (Corridor),True,11.6,61.52,11.6,24.06,
+qwen3.8:27b,1,fire_extinguisher,0,3,0.0168,0.4,2 (Storage),False,11.6,61.52,35.67,32.87,
+qwen3.8:27b,2,fire_extinguisher,0,2,0.2317,0.7,15 (Lab),True,11.6,61.52,25.19,26.46,

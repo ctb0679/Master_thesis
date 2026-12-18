@@ -1,0 +1,637 @@
+{
+ "settings": {
+  "truth": "/home/idac_dgx/Junaidali/Master_thesis/data/eval/ranking_ground_truth.json",
+  "models": [
+   "qwen3.6:27b",
+   "qwen3.6:35b",
+   "qwen3.8:27b"
+  ],
+  "prompts": [
+   1,
+   2
+  ],
+  "objects": null,
+  "start_rooms": null,
+  "softmax_temp": 0.1,
+  "rrf_k": 60,
+  "repeats": 1,
+  "llm_temperature": 0.0,
+  "seed": 42,
+  "host": "http://localhost:11434",
+  "out": "/home/idac_dgx/Junaidali/Master_thesis/results/ranking_eval"
+ },
+ "replies": [
+  {
+   "model": "qwen3.6:27b",
+   "prompt": 1,
+   "object": "fire_extinguisher",
+   "repeat": 0,
+   "task": "find the fire extinguisher",
+   "true_rooms": [
+    "5"
+   ],
+   "rankings": [
+    {
+     "room": "5",
+     "likelihood": 0.8,
+     "reasoning": "Corridors are primary evacuation routes where fire extinguishers are strategically placed for accessibility.",
+     "probability": 0.4971621764916708
+    },
+    {
+     "room": "4",
+     "likelihood": 0.7,
+     "reasoning": "Lobbies are main entry points and high-traffic areas where fire extinguishers are standard for public safety.",
+     "probability": 0.1828957436593337
+    },
+    {
+     "room": "15",
+     "likelihood": 0.7,
+     "reasoning": "Labs often contain hazardous materials or equipment, necessitating specific fire safety equipment like extinguishers.",
+     "probability": 0.1828957436593337
+    },
+    {
+     "room": "1",
+     "likelihood": 0.6,
+     "reasoning": "Printer rooms contain high-voltage electrical equipment, making them a high-risk area where fire extinguishers are commonly mandated.",
+     "probability": 0.06728358397003104
+    },
+    {
+     "room": "2",
+     "likelihood": 0.5,
+     "reasoning": "Storage rooms often house safety equipment like fire extinguishers for easy access in case of fire.",
+     "probability": 0.024752247270906858
+    },
+    {
+     "room": "3",
+     "likelihood": 0.4,
+     "reasoning": "Large workspaces with significant electrical equipment and furniture typically require fire safety equipment.",
+     "probability": 0.009105842893758572
+    },
+    {
+     "room": "14",
+     "likelihood": 0.4,
+     "reasoning": "Meeting rooms with electronic equipment and multiple occupants require fire safety measures.",
+     "probability": 0.009105842893758572
+    },
+    {
+     "room": "6",
+     "likelihood": 0.3,
+     "reasoning": "Standard offices have lower fire risk but may still contain a fire extinguisher near the exit.",
+     "probability": 0.003349852395150853
+    },
+    {
+     "room": "7",
+     "likelihood": 0.3,
+     "reasoning": "Standard offices have lower fire risk but may still contain a fire extinguisher near the exit.",
+     "probability": 0.003349852395150853
+    },
+    {
+     "room": "8",
+     "likelihood": 0.3,
+     "reasoning": "Standard offices have lower fire risk but may still contain a fire extinguisher near the exit.",
+     "probability": 0.003349852395150853
+    },
+    {
+     "room": "9",
+     "likelihood": 0.3,
+     "reasoning": "Standard offices have lower fire risk but may still contain a fire extinguisher near the exit.",
+     "probability": 0.003349852395150853
+    },
+    {
+     "room": "10",
+     "likelihood": 0.3,
+     "reasoning": "Standard offices have lower fire risk but may still contain a fire extinguisher near the exit.",
+     "probability": 0.003349852395150853
+    },
+    {
+     "room": "11",
+     "likelihood": 0.3,
+     "reasoning": "Standard offices have lower fire risk but may still contain a fire extinguisher near the exit.",
+     "probability": 0.003349852395150853
+    },
+    {
+     "room": "12",
+     "likelihood": 0.3,
+     "reasoning": "Standard offices have lower fire risk but may still contain a fire extinguisher near the exit.",
+     "probability": 0.003349852395150853
+    },
+    {
+     "room": "13",
+     "likelihood": 0.3,
+     "reasoning": "Standard offices have lower fire risk but may still contain a fire extinguisher near the exit.",
+     "probability": 0.003349852395150853
+    }
+   ]
+  },
+  {
+   "model": "qwen3.6:27b",
+   "prompt": 2,
+   "object": "fire_extinguisher",
+   "repeat": 0,
+   "task": "find the fire extinguisher",
+   "true_rooms": [
+    "5"
+   ],
+   "rankings": [
+    {
+     "room": "5",
+     "likelihood": 0.9,
+     "reasoning": "Corridors are primary circulation paths where fire extinguishers are mandatorily placed for easy access during evacuations.",
+     "probability": 0.6316250233380001
+    },
+    {
+     "room": "4",
+     "likelihood": 0.8,
+     "reasoning": "Lobbies are high-traffic entry points that typically require visible fire safety equipment for immediate access.",
+     "probability": 0.2323618606154827
+    },
+    {
+     "room": "1",
+     "likelihood": 0.7,
+     "reasoning": "Printer rooms contain electrical equipment and paper, creating a fire risk that necessitates having an extinguisher nearby.",
+     "probability": 0.08548115143278026
+    },
+    {
+     "room": "15",
+     "likelihood": 0.6,
+     "reasoning": "Labs often involve hazardous materials or equipment, making the presence of fire safety equipment highly probable.",
+     "probability": 0.03144675821978264
+    },
+    {
+     "room": "2",
+     "likelihood": 0.5,
+     "reasoning": "Storage rooms may contain flammable materials, so they often have extinguishers, though less consistently than corridors.",
+     "probability": 0.011568615840547107
+    },
+    {
+     "room": "14",
+     "likelihood": 0.4,
+     "reasoning": "Meeting rooms are occupied spaces that require fire safety equipment, but it is often located in the adjacent corridor rather than inside.",
+     "probability": 0.0042558559305475654
+    },
+    {
+     "room": "3",
+     "likelihood": 0.3,
+     "reasoning": "Large workspaces with many computers and electrical loads likely have extinguishers, but they are often placed in hallways for shared access.",
+     "probability": 0.0015656419014360072
+    },
+    {
+     "room": "6",
+     "likelihood": 0.1,
+     "reasoning": "Standard offices usually rely on corridor-mounted extinguishers rather than having one inside every individual room.",
+     "probability": 0.00021188659017795089
+    },
+    {
+     "room": "7",
+     "likelihood": 0.1,
+     "reasoning": "Standard offices usually rely on corridor-mounted extinguishers rather than having one inside every individual room.",
+     "probability": 0.00021188659017795089
+    },
+    {
+     "room": "8",
+     "likelihood": 0.1,
+     "reasoning": "Standard offices usually rely on corridor-mounted extinguishers rather than having one inside every individual room.",
+     "probability": 0.00021188659017795089
+    },
+    {
+     "room": "9",
+     "likelihood": 0.1,
+     "reasoning": "Standard offices usually rely on corridor-mounted extinguishers rather than having one inside every individual room.",
+     "probability": 0.00021188659017795089
+    },
+    {
+     "room": "10",
+     "likelihood": 0.1,
+     "reasoning": "Standard offices usually rely on corridor-mounted extinguishers rather than having one inside every individual room.",
+     "probability": 0.00021188659017795089
+    },
+    {
+     "room": "11",
+     "likelihood": 0.1,
+     "reasoning": "Standard offices usually rely on corridor-mounted extinguishers rather than having one inside every individual room.",
+     "probability": 0.00021188659017795089
+    },
+    {
+     "room": "12",
+     "likelihood": 0.1,
+     "reasoning": "Standard offices usually rely on corridor-mounted extinguishers rather than having one inside every individual room.",
+     "probability": 0.00021188659017795089
+    },
+    {
+     "room": "13",
+     "likelihood": 0.1,
+     "reasoning": "Standard offices usually rely on corridor-mounted extinguishers rather than having one inside every individual room.",
+     "probability": 0.00021188659017795089
+    }
+   ]
+  },
+  {
+   "model": "qwen3.6:35b",
+   "prompt": 1,
+   "object": "fire_extinguisher",
+   "repeat": 0,
+   "task": "find the fire extinguisher",
+   "true_rooms": [
+    "5"
+   ],
+   "rankings": [
+    {
+     "room": "5",
+     "likelihood": 0.9,
+     "reasoning": "Corridors and hallways are the most common locations for fire extinguishers to ensure quick access during evacuation.",
+     "probability": 0.5635032254078753
+    },
+    {
+     "room": "1",
+     "likelihood": 0.8,
+     "reasoning": "Printer rooms contain high-risk electrical equipment and paper, making them prime locations for fire extinguishers.",
+     "probability": 0.2073012516613545
+    },
+    {
+     "room": "4",
+     "likelihood": 0.7,
+     "reasoning": "Lobbies are high-traffic public areas where fire safety regulations typically mandate visible extinguishers.",
+     "probability": 0.07626186861531954
+    },
+    {
+     "room": "15",
+     "likelihood": 0.7,
+     "reasoning": "Labs are high-risk areas for chemical or electrical fires, making extinguishers a mandatory requirement.",
+     "probability": 0.07626186861531954
+    },
+    {
+     "room": "2",
+     "likelihood": 0.6,
+     "reasoning": "Storage rooms often house combustible materials, requiring accessible fire safety equipment.",
+     "probability": 0.028055173608893712
+    },
+    {
+     "room": "3",
+     "likelihood": 0.5,
+     "reasoning": "As a workspace with many electronic devices and furniture, it likely has a standard office-rated extinguisher.",
+     "probability": 0.010320921589207624
+    },
+    {
+     "room": "14",
+     "likelihood": 0.5,
+     "reasoning": "Meeting rooms have high occupancy and electronics, often requiring fire safety equipment nearby.",
+     "probability": 0.010320921589207624
+    },
+    {
+     "room": "6",
+     "likelihood": 0.4,
+     "reasoning": "Standard offices may have an extinguisher, but it is less likely than in corridors or high-risk rooms.",
+     "probability": 0.0037968548666119754
+    },
+    {
+     "room": "7",
+     "likelihood": 0.4,
+     "reasoning": "Standard offices may have an extinguisher, but it is less likely than in corridors or high-risk rooms.",
+     "probability": 0.0037968548666119754
+    },
+    {
+     "room": "8",
+     "likelihood": 0.4,
+     "reasoning": "Standard offices may have an extinguisher, but it is less likely than in corridors or high-risk rooms.",
+     "probability": 0.0037968548666119754
+    },
+    {
+     "room": "9",
+     "likelihood": 0.4,
+     "reasoning": "Standard offices may have an extinguisher, but it is less likely than in corridors or high-risk rooms.",
+     "probability": 0.0037968548666119754
+    },
+    {
+     "room": "10",
+     "likelihood": 0.4,
+     "reasoning": "Standard offices may have an extinguisher, but it is less likely than in corridors or high-risk rooms.",
+     "probability": 0.0037968548666119754
+    },
+    {
+     "room": "11",
+     "likelihood": 0.4,
+     "reasoning": "Standard offices may have an extinguisher, but it is less likely than in corridors or high-risk rooms.",
+     "probability": 0.0037968548666119754
+    },
+    {
+     "room": "12",
+     "likelihood": 0.4,
+     "reasoning": "Standard offices may have an extinguisher, but it is less likely than in corridors or high-risk rooms.",
+     "probability": 0.0037968548666119754
+    },
+    {
+     "room": "13",
+     "likelihood": 0.3,
+     "reasoning": "Empty offices are less likely to be equipped with specific safety gear compared to occupied or high-risk areas.",
+     "probability": 0.0013967848465382847
+    }
+   ]
+  },
+  {
+   "model": "qwen3.6:35b",
+   "prompt": 2,
+   "object": "fire_extinguisher",
+   "repeat": 0,
+   "task": "find the fire extinguisher",
+   "true_rooms": [
+    "5"
+   ],
+   "rankings": [
+    {
+     "room": "5",
+     "likelihood": 0.9,
+     "reasoning": "Corridors and hallways are the most standard locations for mounting fire extinguishers to ensure accessibility throughout the building.",
+     "probability": 0.5137121753289562
+    },
+    {
+     "room": "4",
+     "likelihood": 0.8,
+     "reasoning": "Lobbies are high-traffic public entry points that almost always require accessible fire extinguishers by building code.",
+     "probability": 0.1889841479829824
+    },
+    {
+     "room": "15",
+     "likelihood": 0.8,
+     "reasoning": "Labs often require specific fire suppression systems or extinguishers due to hazardous materials, making it a highly likely location.",
+     "probability": 0.1889841479829824
+    },
+    {
+     "room": "1",
+     "likelihood": 0.7,
+     "reasoning": "Printer rooms contain high-heat electrical equipment and are often required to have fire suppression or extinguishers for safety compliance.",
+     "probability": 0.06952338275024066
+    },
+    {
+     "room": "3",
+     "likelihood": 0.6,
+     "reasoning": "Workspaces are general office areas where fire extinguishers are commonly placed in hallways or corners for safety compliance.",
+     "probability": 0.025576223194506826
+    },
+    {
+     "room": "2",
+     "likelihood": 0.5,
+     "reasoning": "Storage rooms may contain flammable materials, making them a plausible location for a fire extinguisher, though it is not guaranteed.",
+     "probability": 0.009408966696071261
+    },
+    {
+     "room": "6",
+     "likelihood": 0.2,
+     "reasoning": "Individual offices rarely contain their own fire extinguishers unless they are large or specialized, making it unlikely but possible.",
+     "probability": 0.00046844486816825483
+    },
+    {
+     "room": "7",
+     "likelihood": 0.2,
+     "reasoning": "Individual offices rarely contain their own fire extinguishers unless they are large or specialized, making it unlikely but possible.",
+     "probability": 0.00046844486816825483
+    },
+    {
+     "room": "8",
+     "likelihood": 0.2,
+     "reasoning": "Individual offices rarely contain their own fire extinguishers unless they are large or specialized, making it unlikely but possible.",
+     "probability": 0.00046844486816825483
+    },
+    {
+     "room": "9",
+     "likelihood": 0.2,
+     "reasoning": "Individual offices rarely contain their own fire extinguishers unless they are large or specialized, making it unlikely but possible.",
+     "probability": 0.00046844486816825483
+    },
+    {
+     "room": "10",
+     "likelihood": 0.2,
+     "reasoning": "Individual offices rarely contain their own fire extinguishers unless they are large or specialized, making it unlikely but possible.",
+     "probability": 0.00046844486816825483
+    },
+    {
+     "room": "11",
+     "likelihood": 0.2,
+     "reasoning": "Individual offices rarely contain their own fire extinguishers unless they are large or specialized, making it unlikely but possible.",
+     "probability": 0.00046844486816825483
+    },
+    {
+     "room": "12",
+     "likelihood": 0.2,
+     "reasoning": "Individual offices rarely contain their own fire extinguishers unless they are large or specialized, making it unlikely but possible.",
+     "probability": 0.00046844486816825483
+    },
+    {
+     "room": "14",
+     "likelihood": 0.2,
+     "reasoning": "Meeting rooms are similar to other offices and typically do not house their own extinguishers, relying on corridor units instead.",
+     "probability": 0.00046844486816825483
+    },
+    {
+     "room": "13",
+     "likelihood": 0.0,
+     "reasoning": "Empty offices are even less likely to have equipment installed compared to furnished ones, making a fire extinguisher practically impossible here.",
+     "probability": 6.339711891428847e-05
+    }
+   ]
+  },
+  {
+   "model": "qwen3.8:27b",
+   "prompt": 1,
+   "object": "fire_extinguisher",
+   "repeat": 0,
+   "task": "find the fire extinguisher",
+   "true_rooms": [
+    "5"
+   ],
+   "rankings": [
+    {
+     "room": "2",
+     "likelihood": 0.8,
+     "reasoning": "Storage rooms are common locations for fire safety equipment like extinguishers.",
+     "probability": 0.9191133418415338
+    },
+    {
+     "room": "15",
+     "likelihood": 0.5,
+     "reasoning": "Labs often have fire extinguishers due to potential hazards, making them a likely location.",
+     "probability": 0.04575995878808035
+    },
+    {
+     "room": "5",
+     "likelihood": 0.4,
+     "reasoning": "Corridors are common locations for fire extinguishers to ensure accessibility.",
+     "probability": 0.01683414806698723
+    },
+    {
+     "room": "4",
+     "likelihood": 0.3,
+     "reasoning": "Lobbies often have fire extinguishers for public safety, but they are not the most likely location.",
+     "probability": 0.006192936983480578
+    },
+    {
+     "room": "3",
+     "likelihood": 0.2,
+     "reasoning": "Workspaces may have extinguishers, but they are less likely than dedicated safety or storage areas.",
+     "probability": 0.0022782541966927927
+    },
+    {
+     "room": "14",
+     "likelihood": 0.2,
+     "reasoning": "Meeting rooms may have fire extinguishers, but they are not the primary location.",
+     "probability": 0.0022782541966927927
+    },
+    {
+     "room": "1",
+     "likelihood": 0.1,
+     "reasoning": "Printer rooms often have fire extinguishers due to electrical equipment, but it is not the primary location.",
+     "probability": 0.0008381228807258378
+    },
+    {
+     "room": "6",
+     "likelihood": 0.1,
+     "reasoning": "Offices are less likely to have fire extinguishers unless specified.",
+     "probability": 0.0008381228807258378
+    },
+    {
+     "room": "7",
+     "likelihood": 0.1,
+     "reasoning": "Offices are less likely to have fire extinguishers unless specified.",
+     "probability": 0.0008381228807258378
+    },
+    {
+     "room": "8",
+     "likelihood": 0.1,
+     "reasoning": "Offices are less likely to have fire extinguishers unless specified.",
+     "probability": 0.0008381228807258378
+    },
+    {
+     "room": "9",
+     "likelihood": 0.1,
+     "reasoning": "Offices are less likely to have fire extinguishers unless specified.",
+     "probability": 0.0008381228807258378
+    },
+    {
+     "room": "10",
+     "likelihood": 0.1,
+     "reasoning": "Offices are less likely to have fire extinguishers unless specified.",
+     "probability": 0.0008381228807258378
+    },
+    {
+     "room": "11",
+     "likelihood": 0.1,
+     "reasoning": "Offices are less likely to have fire extinguishers unless specified.",
+     "probability": 0.0008381228807258378
+    },
+    {
+     "room": "12",
+     "likelihood": 0.1,
+     "reasoning": "Offices are less likely to have fire extinguishers unless specified.",
+     "probability": 0.0008381228807258378
+    },
+    {
+     "room": "13",
+     "likelihood": 0.1,
+     "reasoning": "Offices are less likely to have fire extinguishers unless specified.",
+     "probability": 0.0008381228807258378
+    }
+   ]
+  },
+  {
+   "model": "qwen3.8:27b",
+   "prompt": 2,
+   "object": "fire_extinguisher",
+   "repeat": 0,
+   "task": "find the fire extinguisher",
+   "true_rooms": [
+    "5"
+   ],
+   "rankings": [
+    {
+     "room": "15",
+     "likelihood": 0.8,
+     "reasoning": "Labs often contain flammable materials or heat sources, making fire extinguishers a mandatory safety requirement.",
+     "probability": 0.6297906654326157
+    },
+    {
+     "room": "5",
+     "likelihood": 0.7,
+     "reasoning": "Corridors are standard locations for fire extinguishers to ensure coverage of adjacent rooms.",
+     "probability": 0.2316870380543413
+    },
+    {
+     "room": "4",
+     "likelihood": 0.6,
+     "reasoning": "Lobbies are high-traffic public areas where fire extinguishers are typically mounted for easy access.",
+     "probability": 0.08523289808609776
+    },
+    {
+     "room": "2",
+     "likelihood": 0.5,
+     "reasoning": "Storage rooms often house maintenance supplies and safety equipment like fire extinguishers.",
+     "probability": 0.03135543091733617
+    },
+    {
+     "room": "1",
+     "likelihood": 0.4,
+     "reasoning": "Printer rooms contain high-heat equipment and are common locations for fire safety equipment.",
+     "probability": 0.011535018403559394
+    },
+    {
+     "room": "3",
+     "likelihood": 0.3,
+     "reasoning": "Large workspaces with many electrical devices are required to have fire extinguishers nearby.",
+     "probability": 0.004243496124203733
+    },
+    {
+     "room": "14",
+     "likelihood": 0.2,
+     "reasoning": "Meeting rooms are occupied spaces that may have extinguishers, but they are less likely than corridors or lobbies.",
+     "probability": 0.0015610949827852506
+    },
+    {
+     "room": "6",
+     "likelihood": 0.1,
+     "reasoning": "Individual offices rarely contain dedicated fire extinguishers unless specified by local code.",
+     "probability": 0.0005742947498825804
+    },
+    {
+     "room": "7",
+     "likelihood": 0.1,
+     "reasoning": "Individual offices rarely contain dedicated fire extinguishers unless specified by local code.",
+     "probability": 0.0005742947498825804
+    },
+    {
+     "room": "8",
+     "likelihood": 0.1,
+     "reasoning": "Individual offices rarely contain dedicated fire extinguishers unless specified by local code.",
+     "probability": 0.0005742947498825804
+    },
+    {
+     "room": "9",
+     "likelihood": 0.1,
+     "reasoning": "Individual offices rarely contain dedicated fire extinguishers unless specified by local code.",
+     "probability": 0.0005742947498825804
+    },
+    {
+     "room": "10",
+     "likelihood": 0.1,
+     "reasoning": "Individual offices rarely contain dedicated fire extinguishers unless specified by local code.",
+     "probability": 0.0005742947498825804
+    },
+    {
+     "room": "11",
+     "likelihood": 0.1,
+     "reasoning": "Individual offices rarely contain dedicated fire extinguishers unless specified by local code.",
+     "probability": 0.0005742947498825804
+    },
+    {
+     "room": "12",
+     "likelihood": 0.1,
+     "reasoning": "Individual offices rarely contain dedicated fire extinguishers unless specified by local code.",
+     "probability": 0.0005742947498825804
+    },
+    {
+     "room": "13",
+     "likelihood": 0.1,
+     "reasoning": "Individual offices rarely contain dedicated fire extinguishers unless specified by local code.",
+     "probability": 0.0005742947498825804
+    }
+   ]
+  }
+ ]
+}
